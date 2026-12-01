@@ -1,0 +1,6 @@
+shorts/**/preview/
+shorts/**/*.mp4
+shorts/**/*.mov
+shorts/**/*.mp3
+shorts/**/*.wav
+node_modules/

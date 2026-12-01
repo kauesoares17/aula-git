@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Short animado</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #stage {
+    position: absolute; left: 50%; top: 50%;
+    width: 1080px; height: 1920px; transform-origin: 0 0;
+    background: #111; overflow: hidden;
+  }
+  #stage svg { display: block; width: 1080px; height: 1920px; }
+  body.playing #stage { cursor: none; }
+  #hint {
+    position: fixed; left: 12px; bottom: 12px; color: #aaa;
+    font: 13px/1.5 system-ui, sans-serif; background: rgba(0,0,0,.7);
+    padding: 8px 12px; border-radius: 6px; pointer-events: none;
+  }
+  body.playing #hint, body.render #hint { display: none; }
+</style>
+</head>
+<body>
+<div id="stage"><svg id="svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920"></svg></div>
+<div id="hint">Espaço: play/pausa · R: zero · ←/→: 1 s · 1–9: cenas · C: capa · <span id="clock">0.0 s</span></div>
+<script>
+"use strict";
+/* =====================================================================
+   1. CONFIGURAÇÃO E PALETA  (as cores do elenco ficam SÓ aqui)
+   ===================================================================== */
+const W = 1080, H = 1920, FPS = 30;
+const INK = "#1b1530";          // contorno de tudo
+const LW = 9;                   // espessura do contorno
+
+const PAL = {
+  ceuNoite: "#1d1845", ceuNoite2: "#2e2670", estrela: "#fff6c9",
+  marte: "#e2572b", marteSombra: "#a8371a", marteLuz: "#ff8a4c",
+  sonda: "#d9dde8", sondaSombra: "#9aa2b8", painel: "#3c6fd8",
+  sala: "#2c8c8a", salaSombra: "#1f6664", mesa: "#f2b33d", tela: "#9ff0c9",
+  amarelo: "#FFD400", dinheiro: "#56c271", alerta: "#ff3b3b",
+};
+
+/* Ficha do elenco: cor, proporção e traço marcante não mudam entre cenas */
+const CAST = {
+  ana:  { pele: "#f1b98a", cabelo: "#3a1f14", roupa: "#f04e7a", calca: "#2b2d5c", marca: "oculos",  altura: 1.00 },
+  beto: { pele: "#8d5a3b", cabelo: "#151018", roupa: "#3fa7f0", calca: "#3b3b3b", marca: "bigode",  altura: 1.06 },
+};
+
+/* =====================================================================
+   2. UTILITÁRIOS
+   ===================================================================== */
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, k) => a + (b - a) * k;
+const ease = k => (k = clamp(k), k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+const easeOut = k => 1 - Math.pow(1 - clamp(k), 3);
+const back = k => { k = clamp(k); const c = 1.9; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
+const seg = (t, a, b) => clamp((t - a) / (b - a));          // 0→1 entre a e b
+function rng(seed) {                                         // aleatório com semente fixa
+  return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+}
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const FONT = `'Arial Black', Impact, 'Inter Black', Inter, 'DejaVu Sans', sans-serif`;
+
+/* Câmera: zoom z em torno do ponto (cx, cy), com tremida opcional */
+function camera(inner, { z = 1, cx = W / 2, cy = H / 2, rot = 0, shake = 0, t = 0 } = {}) {
+  const sx = shake ? Math.sin(t * 71) * shake : 0, sy = shake ? Math.cos(t * 53) * shake : 0;
+  return `<g transform="translate(${W / 2 + sx} ${H / 2 + sy}) rotate(${rot}) scale(${z}) translate(${-cx} ${-cy})">${inner}</g>`;
+}
+/* Etiqueta grande (ano, valor, idade) que entra com estalo */
+function label(text, x, y, k, { fill = PAL.amarelo, size = 150, rot = -4 } = {}) {
+  if (k <= 0) return "";
+  const s = back(k);
+  return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})">
+    <text text-anchor="middle" dominant-baseline="middle" font-family="${FONT}" font-weight="900" font-size="${size}"
+      fill="${fill}" stroke="${INK}" stroke-width="16" paint-order="stroke" stroke-linejoin="round">${esc(text)}</text></g>`;
+}
+function stars(seed, n, t, h = H) {
+  const r = rng(seed); let s = "";
+  for (let i = 0; i < n; i++) {
+    const x = r() * W, y = r() * h, rad = 2 + r() * 5, tw = .5 + .5 * Math.sin(t * (1 + r() * 3) + i);
+    s += `<circle cx="${x}" cy="${y}" r="${rad}" fill="${PAL.estrela}" opacity="${.35 + .65 * tw}"/>`;
+  }
+  return s;
+}
+
+/* =====================================================================
+   3. ELENCO — cada personagem é UMA função; todas as cenas usam ela
+   ===================================================================== */
+function person(id, { x, y, s = 1, t = 0, mood = "neutro", talk = false, armL = 0, armR = 0, face = 1, bob = true } = {}) {
+  const c = CAST[id], sc = s * c.altura;
+  const breathe = bob ? Math.sin(t * 2.4) * 4 : 0;
+  // piscada a cada ~3,5 s (deslocada por personagem)
+  const ph = (t + (id === "beto" ? 1.3 : 0)) % 3.5, blink = ph < 0.12;
+  const mouthOpen = talk ? (0.35 + 0.65 * Math.abs(Math.sin(t * 13))) : 0;
+  const eye = (ex) => blink
+    ? `<path d="M${ex - 14} -232 h28" stroke="${INK}" stroke-width="7" stroke-linecap="round"/>`
+    : `<ellipse cx="${ex}" cy="-232" rx="13" ry="${mood === "choque" ? 19 : 15}" fill="#fff" stroke="${INK}" stroke-width="6"/>
+       <circle cx="${ex + 3 * face}" cy="-230" r="${mood === "choque" ? 5 : 7}" fill="${INK}"/>`;
+  const brow = mood === "bravo" ? [`M-58 -262 L-18 -250`, `M58 -262 L18 -250`]
+            : mood === "choque" ? [`M-58 -272 Q-38 -284 -18 -272`, `M58 -272 Q38 -284 18 -272`]
+            : mood === "triste" ? [`M-58 -252 L-18 -264`, `M58 -252 L18 -264`]
+            : [`M-56 -260 Q-38 -268 -20 -260`, `M56 -260 Q38 -268 20 -260`];
+  let mouth;
+  if (mouthOpen > 0) mouth = `<ellipse cx="0" cy="-188" rx="${18 + 6 * mouthOpen}" ry="${6 + 18 * mouthOpen}" fill="#5a1626" stroke="${INK}" stroke-width="6"/>`;
+  else if (mood === "choque") mouth = `<ellipse cx="0" cy="-186" rx="16" ry="22" fill="#5a1626" stroke="${INK}" stroke-width="6"/>`;
+  else if (mood === "feliz") mouth = `<path d="M-26 -196 Q0 -168 26 -196" fill="#5a1626" stroke="${INK}" stroke-width="6" stroke-linejoin="round"/>`;
+  else if (mood === "triste" || mood === "bravo") mouth = `<path d="M-22 -180 Q0 -196 22 -180" fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round"/>`;
+  else mouth = `<path d="M-20 -188 Q0 -180 20 -188" fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round"/>`;
+
+  const marca = c.marca === "oculos"
+    ? `<g fill="none" stroke="${INK}" stroke-width="7"><circle cx="-34" cy="-232" r="27"/><circle cx="34" cy="-232" r="27"/><path d="M-7 -234 h14"/></g>`
+    : `<path d="M-46 -204 Q-24 -220 0 -206 Q24 -220 46 -204 Q24 -192 0 -200 Q-24 -192 -46 -204Z" fill="${c.cabelo}" stroke="${INK}" stroke-width="5"/>`;
+  const hair = c.marca === "oculos"
+    ? `<path d="M-84 -238 Q-90 -330 0 -334 Q90 -330 84 -238 Q70 -290 0 -292 Q-60 -292 -84 -238Z" fill="${c.cabelo}" stroke="${INK}" stroke-width="${LW}" stroke-linejoin="round"/>
+       <path d="M-84 -250 Q-110 -180 -78 -140 L-70 -230Z" fill="${c.cabelo}" stroke="${INK}" stroke-width="${LW}" stroke-linejoin="round"/>
+       <path d="M84 -250 Q110 -180 78 -140 L70 -230Z" fill="${c.cabelo}" stroke="${INK}" stroke-width="${LW}" stroke-linejoin="round"/>`
+    : `<path d="M-80 -250 Q-80 -326 0 -326 Q80 -326 80 -250 L64 -276 L30 -262 L0 -282 L-30 -262 L-64 -276Z" fill="${c.cabelo}" stroke="${INK}" stroke-width="${LW}" stroke-linejoin="round"/>`;
+
+  const arm = (side, ang) => `<g transform="translate(${side * 74} -128) rotate(${ang * side})">
+      <path d="M0 0 L${side * 18} 118" stroke="${INK}" stroke-width="${46 + LW * 2}" stroke-linecap="round"/>
+      <path d="M0 0 L${side * 18} 118" stroke="${c.roupa}" stroke-width="46" stroke-linecap="round"/>
+      <circle cx="${side * 20}" cy="134" r="24" fill="${c.pele}" stroke="${INK}" stroke-width="${LW}"/></g>`;
+  const leg = side => `<path d="M${side * 30} 0 L${side * 34} 120" stroke="${INK}" stroke-width="${52 + LW * 2}" stroke-linecap="round"/>
+      <path d="M${side * 30} 0 L${side * 34} 120" stroke="${c.calca}" stroke-width="52" stroke-linecap="round"/>
+      <ellipse cx="${side * 40 + 8 * face}" cy="138" rx="40" ry="20" fill="${INK}"/>`;
+
+  return `<g transform="translate(${x} ${y}) scale(${sc * face} ${sc})">
+    <ellipse cx="0" cy="160" rx="110" ry="18" fill="#000" opacity=".25"/>
+    ${leg(-1)}${leg(1)}
+    <g transform="translate(0 ${breathe})">
+      ${arm(-1, armL)}
+      <path d="M-82 -150 Q-90 10 -60 20 L60 20 Q90 10 82 -150 Q0 -176 -82 -150Z" fill="${c.roupa}" stroke="${INK}" stroke-width="${LW}" stroke-linejoin="round"/>
+      <path d="M-70 -40 Q0 -20 70 -40 L64 14 L-64 14Z" fill="#000" opacity=".15"/>
+      ${arm(1, armR)}
+      <g transform="translate(0 ${breathe * 0.4})">
+        <ellipse cx="0" cy="-236" rx="86" ry="96" fill="${c.pele}" stroke="${INK}" stroke-width="${LW}"/>
+        <path d="M30 -320 Q86 -300 86 -236 Q86 -160 20 -142 Q70 -200 30 -320Z" fill="#000" opacity=".12"/>
+        ${hair}
+        <g fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round"><path d="${brow[0]}"/><path d="${brow[1]}"/></g>
+        ${eye(-34)}${eye(34)}${marca}${mouth}
+      </g>
+    </g></g>`;
+}
+
+/* A sonda: também é uma função única, usada em todas as cenas */
+function probe(x, y, s = 1, rot = 0, fire = 0) {
+  return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})">
+    ${fire > 0 ? `<path d="M-30 70 L0 ${70 + 120 * fire} L30 70Z" fill="${PAL.amarelo}" stroke="${INK}" stroke-width="6"/>` : ""}
+    <rect x="-210" y="-34" width="140" height="68" fill="${PAL.painel}" stroke="${INK}" stroke-width="${LW}"/>
+    <rect x="70" y="-34" width="140" height="68" fill="${PAL.painel}" stroke="${INK}" stroke-width="${LW}"/>
+    <path d="M-175 -34 v68 M-140 -34 v68 M-105 -34 v68 M105 -34 v68 M140 -34 v68 M175 -34 v68" stroke="${INK}" stroke-width="4"/>
+    <rect x="-70" y="-70" width="140" height="140" rx="14" fill="${PAL.sonda}" stroke="${INK}" stroke-width="${LW}"/>
+    <rect x="10" y="-70" width="60" height="140" rx="10" fill="${PAL.sondaSombra}"/>
+    <path d="M-30 -70 Q0 -150 30 -70" fill="${PAL.sonda}" stroke="${INK}" stroke-width="${LW}"/>
+    <circle cx="0" cy="0" r="22" fill="${PAL.amarelo}" stroke="${INK}" stroke-width="6"/></g>`;
+}
+function mars(x, y, r, t) {
+  return `<g transform="translate(${x} ${y}) rotate(${t * 3})">
+    <circle r="${r}" fill="${PAL.marte}" stroke="${INK}" stroke-width="${LW + 3}"/>
+    <path d="M${r * .2} ${-r * .98} A${r} ${r} 0 0 1 ${r * .2} ${r * .98} A${r * 1.05} ${r} 0 0 0 ${r * .2} ${-r * .98}Z" fill="${PAL.marteSombra}" opacity=".7"/>
+    <circle cx="${-r * .4}" cy="${-r * .3}" r="${r * .16}" fill="${PAL.marteSombra}"/>
+    <circle cx="${-r * .1}" cy="${r * .4}" r="${r * .1}" fill="${PAL.marteSombra}"/>
+    <circle cx="${r * .45}" cy="${-r * .1}" r="${r * .08}" fill="${PAL.marteSombra}"/>
+    <path d="M${-r * .7} ${-r * .55} Q${-r * .55} ${-r * .75} ${-r * .3} ${-r * .82}" stroke="${PAL.marteLuz}" stroke-width="${r * .06}" fill="none" stroke-linecap="round"/></g>`;
+}
+function space(t, p) {   // cenário espaço: 3 camadas com paralaxe
+  return `<rect x="${-W}" y="${-H}" width="${3 * W}" height="${3 * H}" fill="${PAL.ceuNoite}"/>
+    <g transform="translate(${-p * 40} 0)"><circle cx="200" cy="300" r="420" fill="${PAL.ceuNoite2}" opacity=".6"/>${stars(7, 60, t)}</g>
+    <g transform="translate(${-p * 120} 0)">${stars(21, 25, t)}</g>`;
+}
+function office(t, p, tint = PAL.sala) {   // cenário sala de controle
+  return `<rect x="${-W}" y="${-H}" width="${3 * W}" height="${3 * H}" fill="${tint}"/>
+    <g transform="translate(${-p * 30} 0)">
+      <rect x="-40" y="380" width="1200" height="520" fill="${PAL.salaSombra}" stroke="${INK}" stroke-width="${LW}"/>
+      ${[0, 1, 2, 3].map(i => `<rect x="${30 + i * 280}" y="430" width="230" height="160" rx="10" fill="${PAL.tela}" stroke="${INK}" stroke-width="${LW}"/>
+         <path d="M${60 + i * 280} ${520 + 30 * Math.sin(t * 3 + i)} q50 -60 100 0 t70 -20" stroke="${INK}" stroke-width="6" fill="none"/>`).join("")}
+    </g>
+    <g transform="translate(${-p * 80} 0)"><rect x="-1100" y="1330" width="3300" height="70" fill="${PAL.mesa}" stroke="${INK}" stroke-width="${LW}"/>
+      <rect x="-1100" y="1400" width="3300" height="2000" fill="#000" opacity=".25"/></g>`;
+}
+
+/* =====================================================================
+   4. ROTEIRO — cada cena: duração, narração e desenho.
+      Na narração, *palavra* vira destaque amarelo na legenda.
+      Para um Short novo, troque SÓ esta seção (e o elenco/paleta).
+   ===================================================================== */
+const SCENES = [
+  { dur: 4.5, narr: "A NASA perdeu uma nave em *Marte* por causa de uma *conta*.",
+    draw(t, lt, k) {
+      const z = lerp(1.25, 1, easeOut(k));
+      return camera(space(t, k) + mars(540, 1500, 520, t) + probe(540, lerp(560, 640, k), 1.1, Math.sin(t * 1.5) * 6),
+        { z, cy: 1000 }) + label("?!", 860, 360, seg(lt, 2.6, 3.2), { size: 220, rot: 10 });
+    } },
+  { dur: 6, narr: "Uma equipe fazia a conta em *libra-força*. A outra esperava *newton*.",
+    draw(t, lt, k) {
+      const a = lt < 3;
+      const pan = lerp(-80, 80, ease(k));
+      return camera(office(t, k) +
+        person("ana", { x: 300, y: 1170, s: 1.15, t, talk: a, mood: a ? "feliz" : "neutro", armR: a ? -70 + 15 * Math.sin(t * 6) : 0 }) +
+        person("beto", { x: 790, y: 1150, s: 1.15, t, talk: !a, face: -1, mood: !a ? "feliz" : "neutro", armR: !a ? -70 + 15 * Math.sin(t * 6) : 0 }),
+        { z: 1.08, cx: W / 2 + pan, cy: 1000 }) +
+        label("lbf", 300, 300, seg(lt, .4, .9), { fill: PAL.alerta, size: 170, rot: -6 }) +
+        label("N", 780, 300, seg(lt, 3.1, 3.6), { fill: PAL.dinheiro, size: 190, rot: 6 });
+    } },
+  { dur: 5, narr: "Os números passavam de um *software* pro outro. Ninguém *percebeu*.",
+    draw(t, lt, k) {
+      const r = rng(3); let nums = "";
+      for (let i = 0; i < 9; i++) {
+        const ph = (lt * .6 + r()) % 1;
+        nums += `<text x="${lerp(260, 820, ph)}" y="${560 + r() * 260 + Math.sin(ph * Math.PI) * -120}" font-family="${FONT}" font-size="64" font-weight="900"
+          fill="#fff" stroke="${INK}" stroke-width="10" paint-order="stroke" text-anchor="middle" opacity="${Math.sin(ph * Math.PI)}">${(r() * 900 | 0)}</text>`;
+      }
+      return camera(office(t, k, "#327aa0") + nums +
+        person("ana", { x: 250, y: 1200, s: 1, t, mood: "feliz", armL: 20 }) +
+        person("beto", { x: 830, y: 1200, s: 1, t, face: -1, mood: "feliz", armL: 20 }),
+        { z: lerp(1, 1.15, ease(k)), cy: 950 });
+    } },
+  { dur: 6.5, narr: "Em setembro de *1999*, a sonda chegou em Marte baixo demais. E *sumiu*.",
+    draw(t, lt, k) {
+      const d = ease(seg(lt, 1, 5.2));
+      const ang = lerp(-60, 40, d), px = 540 + Math.cos(ang * Math.PI / 180) * lerp(760, 470, d), py = 1350 + Math.sin(ang * Math.PI / 180) * lerp(760, 470, d);
+      const gone = seg(lt, 4.6, 5.3);
+      return camera(space(t, k) + mars(540, 1350, 400, t) +
+        `<circle cx="540" cy="1350" r="470" fill="none" stroke="${PAL.alerta}" stroke-width="8" stroke-dasharray="26 22" opacity=".8"/>` +
+        (gone < 1 ? `<g opacity="${1 - gone}">${probe(px, py, .45, ang + 90, gone > 0 ? 1 : 0)}</g>` : "") +
+        (gone > 0 ? `<circle cx="${px}" cy="${py}" r="${40 + 220 * gone}" fill="${PAL.amarelo}" opacity="${1 - gone}" stroke="${INK}" stroke-width="8"/>` : ""),
+        { z: lerp(1, 1.3, d), cx: lerp(540, px, .5 * d), cy: lerp(1150, py, .5 * d), shake: gone > 0 && gone < 1 ? 14 : 0, t }) +
+        label("23/09/1999", 540, 330, seg(lt, .3, .8), { size: 120 });
+    } },
+  { dur: 5, narr: "Um programa de *US$ 327,6 milhões*.",
+    draw(t, lt, k) {
+      const r = rng(11); let notes = "";
+      for (let i = 0; i < 14; i++) {
+        const x = r() * W, sp = 300 + r() * 300, y = ((lt * sp + r() * 2000) % 2200) - 200, rot = Math.sin(t * 2 + i) * 30;
+        notes += `<g transform="translate(${x} ${y}) rotate(${rot})"><rect x="-70" y="-36" width="140" height="72" rx="6" fill="${PAL.dinheiro}" stroke="${INK}" stroke-width="7"/>
+          <circle r="20" fill="none" stroke="${INK}" stroke-width="5"/></g>`;
+      }
+      return camera(`<rect x="${-W}" y="${-H}" width="${3 * W}" height="${3 * H}" fill="#2a2150"/>` + notes +
+        person("ana", { x: 330, y: 1300, s: 1.1, t, mood: "choque" , armL: -150, armR: -150 }) +
+        person("beto", { x: 760, y: 1300, s: 1.1, t, face: -1, mood: "choque", armL: -150, armR: -150 }),
+        { z: lerp(1.15, 1, easeOut(k)), cy: 1000, shake: lt < .4 ? 10 : 0, t }) +
+        label("US$ 327,6", 540, 360, seg(lt, .2, .7), { size: 150 }) +
+        label("MILHÕES", 540, 540, seg(lt, .6, 1.1), { size: 130, rot: 3, fill: "#fff" });
+    } },
+  { dur: 5, narr: "Tudo por causa de uma *unidade* de medida.",
+    draw(t, lt, k) {
+      return camera(space(t, k) + mars(540, 1500, 520, t) + probe(540, 640, 1.1, Math.sin(t * 1.5) * 6),
+        { z: lerp(1, 1.25, ease(k)), cy: 1000 }) +
+        label("lbf ≠ N", 540, 230, seg(lt, .3, .8), { size: 170, fill: PAL.alerta });
+    } },
+];
+
+/* Capa (tecla C): personagem em close + 2 a 4 palavras no terço de cima */
+function drawCover(t = 2) {
+  return office(t, 0, "#327aa0") +
+    camera(person("ana", { x: 540, y: 1350, s: 2.2, t, mood: "choque", bob: false }), { z: 1, cy: 960 }) +
+    label("UM ERRO", 540, 300, 1, { size: 170, fill: "#fff", rot: -3 }) +
+    label("DE US$ 327 MI", 540, 500, 1, { size: 120, rot: 2 });
+}
+
+/* =====================================================================
+   5. LEGENDA — gerada da narração, blocos de até 3 palavras
+   ===================================================================== */
+const CAPTION = { size: 88, top: 0.55, bottom: 0.72, side: 90, maxWords: 3, lead: 0.15 };
+let starts = [], TOTAL = 0;
+(function build() {
+  let acc = 0;
+  for (const s of SCENES) {
+    s.start = acc; acc += s.dur;
+    const words = s.narr.split(/\s+/).filter(Boolean);
+    const chunks = [];
+    for (let i = 0; i < words.length; i += CAPTION.maxWords) chunks.push(words.slice(i, i + CAPTION.maxWords));
+    const weights = chunks.map(c => c.join(" ").replace(/\*/g, "").length + 4);
+    const sum = weights.reduce((a, b) => a + b, 0);
+    const usable = s.dur - CAPTION.lead - 0.3;
+    let tt = CAPTION.lead;
+    s.caps = chunks.map((c, i) => { const d = usable * weights[i] / sum; const o = { a: tt, b: tt + d, words: c }; tt += d; return o; });
+  }
+  starts = SCENES.map(s => s.start);
+  TOTAL = acc + 1;                // último quadro fica 1 s parado
+})();
+
+function caption(scene, lt) {
+  const c = scene.caps.find(c => lt >= c.a && lt < c.b);
+  if (!c) return "";
+  const pop = back(seg(lt, c.a, c.a + 0.18));
+  // destaque: tudo entre *asteriscos*, mesmo atravessando várias palavras
+  let on = scene.caps.slice(0, scene.caps.indexOf(c)).flatMap(x => x.words).join(" ").split("*").length % 2 === 0;
+  const tsp = c.words.map(w => {
+    let out = "";
+    for (const part of w.split(/(\*)/)) {
+      if (part === "*") { on = !on; continue; }
+      if (part) out += `<tspan fill="${on ? PAL.amarelo : "#fff"}">${esc(part)}</tspan>`;
+    }
+    return out;
+  }).join(" ");
+  const plain = c.words.join(" ").replace(/\*/g, "");
+  // cabe numa linha? se não, reduz a fonte (nunca sai do palco)
+  const maxW = W - CAPTION.side * 2, estW = plain.length * CAPTION.size * 0.62;
+  const size = estW > maxW ? Math.floor(CAPTION.size * maxW / estW) : CAPTION.size;
+  const y = H * (CAPTION.top + CAPTION.bottom) / 2;
+  return `<g transform="translate(${W / 2} ${y}) scale(${pop})"><text text-anchor="middle" dominant-baseline="middle"
+    font-family="${FONT}" font-weight="900" font-size="${size}" stroke="#000" stroke-width="20" paint-order="stroke"
+    stroke-linejoin="round">${tsp}</text></g>`;
+}
+
+/* =====================================================================
+   6. RELÓGIO — render(t) desenha o quadro inteiro do zero
+   ===================================================================== */
+const svg = document.getElementById("svg");
+let coverMode = false;
+function sceneAt(t) {
+  let i = SCENES.length - 1;
+  for (let j = 0; j < SCENES.length; j++) if (t < SCENES[j].start + SCENES[j].dur) { i = j; break; }
+  return i;
+}
+function render(t) {
+  t = clamp(t, 0, TOTAL);
+  if (coverMode) { svg.innerHTML = drawCover(); return; }
+  const i = sceneAt(t), s = SCENES[i];
+  const lt = Math.min(t - s.start, s.dur), k = lt / s.dur;
+  svg.innerHTML = s.draw(t, lt, k) + caption(s, lt);
+  document.getElementById("clock").textContent = t.toFixed(1) + " s / " + TOTAL.toFixed(1) + " s · cena " + (i + 1);
+}
+
+/* Exposto para tools/render.cjs (renderização quadro a quadro) */
+window.SHORT = {
+  fps: FPS, duration: TOTAL, scenes: SCENES.map(s => ({ start: s.start, dur: s.dur, narr: s.narr.replace(/\*/g, "") })),
+  render: t => { coverMode = false; render(t); },
+  renderCover: () => { coverMode = true; render(0); coverMode = false; },
+};
+
+/* =====================================================================
+   7. PALCO E CONTROLES
+   ===================================================================== */
+const stage = document.getElementById("stage");
+function fit() {
+  const s = Math.min(innerWidth / W, innerHeight / H);
+  stage.style.transform = `translate(${-W * s / 2}px, ${-H * s / 2}px) scale(${s})`;
+}
+addEventListener("resize", fit); fit();
+if (new URLSearchParams(location.search).has("render")) document.body.classList.add("render");
+
+let T = 0, playing = false, t0 = 0, T0 = 0;
+function tick(now) {
+  if (!playing) return;
+  T = T0 + (now - t0) / 1000;
+  if (T >= TOTAL) { T = TOTAL; playing = false; document.body.classList.remove("playing"); }
+  render(T);
+  if (playing) requestAnimationFrame(tick);
+}
+function play() { if (T >= TOTAL) T = 0; playing = true; coverMode = false; t0 = performance.now(); T0 = T; document.body.classList.add("playing"); requestAnimationFrame(tick); }
+function pause() { playing = false; document.body.classList.remove("playing"); }
+addEventListener("keydown", e => {
+  if (e.code === "Space") { e.preventDefault(); playing ? pause() : play(); }
+  else if (e.key === "r" || e.key === "R") { pause(); T = 0; coverMode = false; render(T); }
+  else if (e.key === "ArrowRight") { T = Math.min(TOTAL, T + 1); T0 = T; t0 = performance.now(); render(T); }
+  else if (e.key === "ArrowLeft") { T = Math.max(0, T - 1); T0 = T; t0 = performance.now(); render(T); }
+  else if (/^[1-9]$/.test(e.key) && SCENES[+e.key - 1]) { pause(); coverMode = false; T = starts[+e.key - 1]; render(T); }
+  else if (e.key === "c" || e.key === "C") { pause(); coverMode = !coverMode; render(T); }
+});
+render(0);
+</script>
+</body>
+</html>
