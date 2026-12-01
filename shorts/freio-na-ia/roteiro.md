@@ -62,6 +62,23 @@ Fecha com a pergunta "Você confia?" e volta pra imagem da cena 1 (os dois na al
 Frase: **"FREIO NA IA?"** (2ª linha menor: "ALTMAN × AMODEI")
 Dario e Sam puxando a alavanca, expressão séria, robô ao fundo.
 
-## Publicação (prompt 9 — rascunho, refino depois do vídeo)
-Títulos: "Os rivais da IA pediram a mesma coisa no mesmo dia" · "Por que a Anthropic adiou a própria IA?"
-Fontes na descrição: Axios, Bloomberg, Semafor, CNBC, Forbes (30/11/2026).
+## Publicação (prompt 9)
+**Títulos (≤ 60 caracteres)**
+1. Os rivais da IA pediram a mesma coisa no mesmo dia
+2. Por que a Anthropic adiou a própria IA até janeiro?
+3. Quem acelera a IA agora pede um freio. Por quê?
+4. Altman e Amodei concordaram. Isso é bom ou ruim?
+5. 14 dias de espera: o novo freio da IA
+
+**Descrição**
+Em 30/11/2026, Dario Amodei (Anthropic) pediu um "limite de velocidade" para a IA e adiou o treino do próximo modelo para janeiro.
+No mesmo dia, no aniversário de 4 anos do ChatGPT, Sam Altman (OpenAI) propôs limites para a superinteligência.
+Fontes: Axios, Bloomberg, Semafor, CNBC e Forbes (30/11/2026).
+
+**Comentário fixado**
+Uma empresa pedir regras pra ela mesma: responsabilidade de verdade ou jogada? Qual dos dois argumentos te convenceu mais?
+
+**Próximas histórias do mesmo tipo**
+- O dia em que os criadores da IA assinaram a carta pedindo pausa (2023)
+- A demissão e a volta de Sam Altman em 5 dias (nov/2023)
+- Por que a Anthropic foi fundada por ex-funcionários da OpenAI

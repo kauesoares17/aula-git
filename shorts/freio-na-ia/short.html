@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Short animado</title>
+<title>Freio na IA</title>
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   #stage {
@@ -34,18 +34,22 @@ const INK = "#1b1530";          // contorno de tudo
 const LW = 9;                   // espessura do contorno
 
 const PAL = {
-  ceuNoite: "#1d1845", ceuNoite2: "#2e2670", estrela: "#fff6c9",
-  marte: "#e2572b", marteSombra: "#a8371a", marteLuz: "#ff8a4c",
-  sonda: "#d9dde8", sondaSombra: "#9aa2b8", painel: "#3c6fd8",
-  sala: "#2c8c8a", salaSombra: "#1f6664", mesa: "#f2b33d", tela: "#9ff0c9",
-  amarelo: "#FFD400", dinheiro: "#56c271", alerta: "#ff3b3b",
+  amarelo: "#FFD400", alerta: "#ff3b3b", verde: "#3ddc84", branco: "#ffffff",
+  ceuTarde: "#ffb347", ceuTarde2: "#ff7f6b", sol: "#fff1a8", montanha: "#b1527a", montanha2: "#7d3a6b",
+  asfalto: "#3a3550", faixa: "#f7f2e8", grama: "#4fb36a",
+  parede: "#2d3a66", parede2: "#24305a", janela: "#ffd27a", mesa: "#c98a4b", monitor: "#20253d", tela: "#9ff0c9",
+  noite: "#141a3a", noite2: "#232c5e", predio: "#e8e2d4", predioSombra: "#b9b1a0", estrela: "#fff6c9",
+  festa: "#6b5bd6", festa2: "#5546b8", bolo: "#ffb3c7", glace: "#fff4f8", vela: "#7ad3ff", chama: "#ffb000",
+  bolsa: "#102a43", bolsaGrade: "#1f4266",
+  papel: "#fffdf5", calendario: "#ff5a5a",
 };
 
 /* Ficha do elenco: cor, proporção e traço marcante não mudam entre cenas */
 const CAST = {
-  ana:  { pele: "#f1b98a", cabelo: "#3a1f14", roupa: "#f04e7a", calca: "#2b2d5c", marca: "oculos",  altura: 1.00 },
-  beto: { pele: "#8d5a3b", cabelo: "#151018", roupa: "#3fa7f0", calca: "#3b3b3b", marca: "bigode",  altura: 1.06 },
+  dario: { pele: "#f0c19a", cabelo: "#3b2a20", roupa: "#c7663f", calca: "#2e3550", tipo: "cachos", oculos: true,  altura: 1.00 },
+  sam:   { pele: "#f3c9a5", cabelo: "#4a3526", roupa: "#6b7b8c", calca: "#23262e", tipo: "curto",  oculos: false, altura: 1.04 },
 };
+const ROBO = { corpo: "#e9eef7", sombra: "#b9c3d6", tela: "#57e0c0", detalhe: "#ff6b4a" };
 
 /* =====================================================================
    2. UTILITÁRIOS
@@ -87,35 +91,48 @@ function stars(seed, n, t, h = H) {
 /* =====================================================================
    3. ELENCO — cada personagem é UMA função; todas as cenas usam ela
    ===================================================================== */
+const bleed = fill => `<rect x="${-W}" y="${-H}" width="${3 * W}" height="${3 * H}" fill="${fill}"/>`;
+
 function person(id, { x, y, s = 1, t = 0, mood = "neutro", talk = false, armL = 0, armR = 0, face = 1, bob = true } = {}) {
   const c = CAST[id], sc = s * c.altura;
-  const breathe = bob ? Math.sin(t * 2.4) * 4 : 0;
-  // piscada a cada ~3,5 s (deslocada por personagem)
-  const ph = (t + (id === "beto" ? 1.3 : 0)) % 3.5, blink = ph < 0.12;
+  const breathe = bob ? Math.sin(t * 2.4 + (id === "sam" ? 1 : 0)) * 4 : 0;
+  const ph = (t + (id === "sam" ? 1.7 : 0)) % 3.5, blink = ph < 0.12;          // piscada a cada 3,5 s
   const mouthOpen = talk ? (0.35 + 0.65 * Math.abs(Math.sin(t * 13))) : 0;
-  const eye = (ex) => blink
+  const eye = ex => blink
     ? `<path d="M${ex - 14} -232 h28" stroke="${INK}" stroke-width="7" stroke-linecap="round"/>`
-    : `<ellipse cx="${ex}" cy="-232" rx="13" ry="${mood === "choque" ? 19 : 15}" fill="#fff" stroke="${INK}" stroke-width="6"/>
-       <circle cx="${ex + 3 * face}" cy="-230" r="${mood === "choque" ? 5 : 7}" fill="${INK}"/>`;
-  const brow = mood === "bravo" ? [`M-58 -262 L-18 -250`, `M58 -262 L18 -250`]
-            : mood === "choque" ? [`M-58 -272 Q-38 -284 -18 -272`, `M58 -272 Q38 -284 18 -272`]
-            : mood === "triste" ? [`M-58 -252 L-18 -264`, `M58 -252 L18 -264`]
-            : [`M-56 -260 Q-38 -268 -20 -260`, `M56 -260 Q38 -268 20 -260`];
+    : `<ellipse cx="${ex}" cy="-232" rx="12" ry="${mood === "choque" ? 18 : 14}" fill="#fff" stroke="${INK}" stroke-width="6"/>
+       <circle cx="${ex + 3}" cy="-230" r="${mood === "choque" ? 5 : 6.5}" fill="${INK}"/>`;
+  const brow = mood === "serio" || mood === "determinado" ? [`M-58 -266 L-18 -258`, `M58 -266 L18 -258`]
+            : mood === "choque" ? [`M-58 -276 Q-38 -288 -18 -276`, `M58 -276 Q38 -288 18 -276`]
+            : mood === "preocupado" ? [`M-58 -256 L-18 -270`, `M58 -256 L18 -270`]
+            : [`M-56 -264 Q-38 -272 -20 -264`, `M56 -264 Q38 -272 20 -264`];
   let mouth;
-  if (mouthOpen > 0) mouth = `<ellipse cx="0" cy="-188" rx="${18 + 6 * mouthOpen}" ry="${6 + 18 * mouthOpen}" fill="#5a1626" stroke="${INK}" stroke-width="6"/>`;
-  else if (mood === "choque") mouth = `<ellipse cx="0" cy="-186" rx="16" ry="22" fill="#5a1626" stroke="${INK}" stroke-width="6"/>`;
-  else if (mood === "feliz") mouth = `<path d="M-26 -196 Q0 -168 26 -196" fill="#5a1626" stroke="${INK}" stroke-width="6" stroke-linejoin="round"/>`;
-  else if (mood === "triste" || mood === "bravo") mouth = `<path d="M-22 -180 Q0 -196 22 -180" fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round"/>`;
-  else mouth = `<path d="M-20 -188 Q0 -180 20 -188" fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round"/>`;
+  if (mouthOpen > 0) mouth = `<ellipse cx="0" cy="-186" rx="${16 + 6 * mouthOpen}" ry="${5 + 16 * mouthOpen}" fill="#5a1626" stroke="${INK}" stroke-width="6"/>`;
+  else if (mood === "choque") mouth = `<ellipse cx="0" cy="-184" rx="15" ry="20" fill="#5a1626" stroke="${INK}" stroke-width="6"/>`;
+  else if (mood === "feliz") mouth = `<path d="M-24 -194 Q0 -170 24 -194" fill="#5a1626" stroke="${INK}" stroke-width="6" stroke-linejoin="round"/>`;
+  else if (mood === "preocupado") mouth = `<path d="M-20 -180 Q0 -194 20 -180" fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round"/>`;
+  else if (mood === "determinado") mouth = `<path d="M-22 -186 L22 -186" stroke="${INK}" stroke-width="8" stroke-linecap="round"/>`;
+  else mouth = `<path d="M-18 -188 Q0 -182 18 -188" fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round"/>`;
 
-  const marca = c.marca === "oculos"
-    ? `<g fill="none" stroke="${INK}" stroke-width="7"><circle cx="-34" cy="-232" r="27"/><circle cx="34" cy="-232" r="27"/><path d="M-7 -234 h14"/></g>`
-    : `<path d="M-46 -204 Q-24 -220 0 -206 Q24 -220 46 -204 Q24 -192 0 -200 Q-24 -192 -46 -204Z" fill="${c.cabelo}" stroke="${INK}" stroke-width="5"/>`;
-  const hair = c.marca === "oculos"
-    ? `<path d="M-84 -238 Q-90 -330 0 -334 Q90 -330 84 -238 Q70 -290 0 -292 Q-60 -292 -84 -238Z" fill="${c.cabelo}" stroke="${INK}" stroke-width="${LW}" stroke-linejoin="round"/>
-       <path d="M-84 -250 Q-110 -180 -78 -140 L-70 -230Z" fill="${c.cabelo}" stroke="${INK}" stroke-width="${LW}" stroke-linejoin="round"/>
-       <path d="M84 -250 Q110 -180 78 -140 L70 -230Z" fill="${c.cabelo}" stroke="${INK}" stroke-width="${LW}" stroke-linejoin="round"/>`
-    : `<path d="M-80 -250 Q-80 -326 0 -326 Q80 -326 80 -250 L64 -276 L30 -262 L0 -282 L-30 -262 L-64 -276Z" fill="${c.cabelo}" stroke="${INK}" stroke-width="${LW}" stroke-linejoin="round"/>`;
+  // traço marcante: Dario = cachos volumosos + óculos; Sam = cabelo curto arrumado + capuz do moletom
+  let hairBack = "", hairFront = "", extra = "";
+  if (c.tipo === "cachos") {
+    const r = rng(42); let curls = "";
+    for (let i = 0; i < 15; i++) {
+      const a = Math.PI * (1.05 + i / 14 * 0.9), rr = 96 + r() * 10;
+      curls += `<circle cx="${Math.cos(a) * rr}" cy="${-250 + Math.sin(a) * rr * 0.95}" r="${30 + r() * 8}"/>`;
+    }
+    hairBack = `<g fill="${c.cabelo}" stroke="${INK}" stroke-width="${LW}">${curls}</g>`;
+    hairFront = `<path d="M-80 -262 Q-40 -312 0 -296 Q40 -316 80 -262 Q60 -286 0 -282 Q-60 -286 -80 -262Z" fill="${c.cabelo}"/>`;
+  } else {
+    hairFront = `<path d="M-84 -244 Q-92 -336 4 -338 Q92 -334 86 -244 Q76 -292 30 -300 Q-10 -278 -60 -290 Q-78 -272 -84 -244Z"
+      fill="${c.cabelo}" stroke="${INK}" stroke-width="${LW}" stroke-linejoin="round"/>
+      <path d="M-30 -330 Q-10 -312 -40 -294" stroke="#000" stroke-opacity=".25" stroke-width="6" fill="none"/>`;
+    extra = `<path d="M-92 -150 Q-110 -110 -80 -96 L80 -96 Q110 -110 92 -150 Q0 -120 -92 -150Z" fill="${c.roupa}" stroke="${INK}" stroke-width="${LW}" stroke-linejoin="round"/>
+      <path d="M-22 -110 v70 M22 -110 v70" stroke="${PAL.branco}" stroke-width="7" stroke-linecap="round"/>`;
+  }
+  const glasses = c.oculos
+    ? `<g fill="${PAL.branco}" fill-opacity=".18" stroke="${INK}" stroke-width="7"><rect x="-64" y="-256" width="52" height="44" rx="14"/><rect x="12" y="-256" width="52" height="44" rx="14"/><path d="M-12 -238 h24" fill="none"/></g>` : "";
 
   const arm = (side, ang) => `<g transform="translate(${side * 74} -128) rotate(${ang * side})">
       <path d="M0 0 L${side * 18} 118" stroke="${INK}" stroke-width="${46 + LW * 2}" stroke-linecap="round"/>
@@ -123,7 +140,7 @@ function person(id, { x, y, s = 1, t = 0, mood = "neutro", talk = false, armL = 
       <circle cx="${side * 20}" cy="134" r="24" fill="${c.pele}" stroke="${INK}" stroke-width="${LW}"/></g>`;
   const leg = side => `<path d="M${side * 30} 0 L${side * 34} 120" stroke="${INK}" stroke-width="${52 + LW * 2}" stroke-linecap="round"/>
       <path d="M${side * 30} 0 L${side * 34} 120" stroke="${c.calca}" stroke-width="52" stroke-linecap="round"/>
-      <ellipse cx="${side * 40 + 8 * face}" cy="138" rx="40" ry="20" fill="${INK}"/>`;
+      <ellipse cx="${side * 40 + 8}" cy="138" rx="40" ry="20" fill="${INK}"/>`;
 
   return `<g transform="translate(${x} ${y}) scale(${sc * face} ${sc})">
     <ellipse cx="0" cy="160" rx="110" ry="18" fill="#000" opacity=".25"/>
@@ -132,131 +149,290 @@ function person(id, { x, y, s = 1, t = 0, mood = "neutro", talk = false, armL = 
       ${arm(-1, armL)}
       <path d="M-82 -150 Q-90 10 -60 20 L60 20 Q90 10 82 -150 Q0 -176 -82 -150Z" fill="${c.roupa}" stroke="${INK}" stroke-width="${LW}" stroke-linejoin="round"/>
       <path d="M-70 -40 Q0 -20 70 -40 L64 14 L-64 14Z" fill="#000" opacity=".15"/>
+      ${extra}
       ${arm(1, armR)}
       <g transform="translate(0 ${breathe * 0.4})">
-        <ellipse cx="0" cy="-236" rx="86" ry="96" fill="${c.pele}" stroke="${INK}" stroke-width="${LW}"/>
-        <path d="M30 -320 Q86 -300 86 -236 Q86 -160 20 -142 Q70 -200 30 -320Z" fill="#000" opacity=".12"/>
-        ${hair}
+        ${hairBack}
+        <ellipse cx="0" cy="-236" rx="84" ry="94" fill="${c.pele}" stroke="${INK}" stroke-width="${LW}"/>
+        <path d="M30 -318 Q84 -300 84 -236 Q84 -162 20 -144 Q70 -200 30 -318Z" fill="#000" opacity=".12"/>
+        ${hairFront}
         <g fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round"><path d="${brow[0]}"/><path d="${brow[1]}"/></g>
-        ${eye(-34)}${eye(34)}${marca}${mouth}
+        ${eye(-38)}${eye(38)}${glasses}${mouth}
       </g>
     </g></g>`;
 }
 
-/* A sonda: também é uma função única, usada em todas as cenas */
-function probe(x, y, s = 1, rot = 0, fire = 0) {
-  return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})">
-    ${fire > 0 ? `<path d="M-30 70 L0 ${70 + 120 * fire} L30 70Z" fill="${PAL.amarelo}" stroke="${INK}" stroke-width="6"/>` : ""}
-    <rect x="-210" y="-34" width="140" height="68" fill="${PAL.painel}" stroke="${INK}" stroke-width="${LW}"/>
-    <rect x="70" y="-34" width="140" height="68" fill="${PAL.painel}" stroke="${INK}" stroke-width="${LW}"/>
-    <path d="M-175 -34 v68 M-140 -34 v68 M-105 -34 v68 M105 -34 v68 M140 -34 v68 M175 -34 v68" stroke="${INK}" stroke-width="4"/>
-    <rect x="-70" y="-70" width="140" height="140" rx="14" fill="${PAL.sonda}" stroke="${INK}" stroke-width="${LW}"/>
-    <rect x="10" y="-70" width="60" height="140" rx="10" fill="${PAL.sondaSombra}"/>
-    <path d="M-30 -70 Q0 -150 30 -70" fill="${PAL.sonda}" stroke="${INK}" stroke-width="${LW}"/>
-    <circle cx="0" cy="0" r="22" fill="${PAL.amarelo}" stroke="${INK}" stroke-width="6"/></g>`;
+/* A IA: um robô original; mesma função em todas as cenas (só o tamanho muda) */
+function robot(x, y, s = 1, t = 0, { mood = "feliz", run = 0 } = {}) {
+  const st = Math.sin(t * 14) * run, hop = Math.abs(Math.sin(t * 14)) * run * -18;
+  const light = (t % 1) < .5 ? ROBO.detalhe : "#ffd0c4";
+  let eyes;
+  if (mood === "pausa") eyes = `<rect x="-38" y="-226" width="22" height="64" rx="5" fill="${INK}"/><rect x="16" y="-226" width="22" height="64" rx="5" fill="${INK}"/>`;
+  else if (mood === "freado") eyes = `<path d="M-56 -214 l26 18 l-26 18 M56 -214 l-26 18 l26 18" stroke="${INK}" stroke-width="12" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+  else if (mood === "grande") eyes = `<rect x="-58" y="-218" width="34" height="34" fill="${INK}"/><rect x="24" y="-218" width="34" height="34" fill="${INK}"/><rect x="-30" y="-170" width="60" height="12" fill="${INK}"/>`;
+  else eyes = `<path d="M-60 -186 l18 -24 l18 24 M24 -186 l18 -24 l18 24" stroke="${INK}" stroke-width="12" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+               <path d="M-24 -166 q24 18 48 0" stroke="${INK}" stroke-width="9" fill="none" stroke-linecap="round"/>`;
+  const leg = (side, o) => `<path d="M${side * 50} -60 L${side * 50 + o * 30} 0" stroke="${INK}" stroke-width="${34 + LW * 2}" stroke-linecap="round"/>
+    <path d="M${side * 50} -60 L${side * 50 + o * 30} 0" stroke="${ROBO.sombra}" stroke-width="34" stroke-linecap="round"/>`;
+  return `<g transform="translate(${x} ${y + hop}) scale(${s})">
+    <ellipse cx="0" cy="8" rx="${120 - hop}" ry="16" fill="#000" opacity=".25"/>
+    ${leg(-1, st)}${leg(1, -st)}
+    <path d="M0 -300 V-372" stroke="${INK}" stroke-width="10"/><circle cx="0" cy="-382" r="18" fill="${light}" stroke="${INK}" stroke-width="7"/>
+    <rect x="-124" y="-300" width="248" height="250" rx="48" fill="${ROBO.corpo}" stroke="${INK}" stroke-width="${LW}"/>
+    <path d="M60 -300 h16 a48 48 0 0 1 48 48 v154 a48 48 0 0 1 -48 48 h-16Z" fill="${ROBO.sombra}"/>
+    <rect x="-90" y="-268" width="180" height="140" rx="26" fill="${ROBO.tela}" stroke="${INK}" stroke-width="7"/>
+    ${eyes}
+    <circle cx="-90" cy="-90" r="10" fill="${ROBO.detalhe}"/><circle cx="-62" cy="-90" r="10" fill="${PAL.amarelo}"/>
+    <text x="60" y="-78" text-anchor="middle" font-family="${FONT}" font-weight="900" font-size="34" fill="${INK}">IA</text></g>`;
 }
-function mars(x, y, r, t) {
-  return `<g transform="translate(${x} ${y}) rotate(${t * 3})">
-    <circle r="${r}" fill="${PAL.marte}" stroke="${INK}" stroke-width="${LW + 3}"/>
-    <path d="M${r * .2} ${-r * .98} A${r} ${r} 0 0 1 ${r * .2} ${r * .98} A${r * 1.05} ${r} 0 0 0 ${r * .2} ${-r * .98}Z" fill="${PAL.marteSombra}" opacity=".7"/>
-    <circle cx="${-r * .4}" cy="${-r * .3}" r="${r * .16}" fill="${PAL.marteSombra}"/>
-    <circle cx="${-r * .1}" cy="${r * .4}" r="${r * .1}" fill="${PAL.marteSombra}"/>
-    <circle cx="${r * .45}" cy="${-r * .1}" r="${r * .08}" fill="${PAL.marteSombra}"/>
-    <path d="M${-r * .7} ${-r * .55} Q${-r * .55} ${-r * .75} ${-r * .3} ${-r * .82}" stroke="${PAL.marteLuz}" stroke-width="${r * .06}" fill="none" stroke-linecap="round"/></g>`;
+
+/* A alavanca do freio (cena 1, cena 11 e capa) */
+function lever(x, y, ang, s = 1) {
+  return `<g transform="translate(${x} ${y}) scale(${s})">
+    <g transform="rotate(${ang} 0 -40)">
+      <path d="M0 -40 V-340" stroke="${INK}" stroke-width="${30 + LW * 2}" stroke-linecap="round"/>
+      <path d="M0 -40 V-340" stroke="#9aa2b8" stroke-width="30" stroke-linecap="round"/>
+      <circle cx="0" cy="-360" r="48" fill="${PAL.alerta}" stroke="${INK}" stroke-width="${LW}"/>
+      <circle cx="-14" cy="-374" r="12" fill="#fff" opacity=".6"/></g>
+    <rect x="-130" y="-70" width="260" height="110" rx="20" fill="${PAL.amarelo}" stroke="${INK}" stroke-width="${LW}"/>
+    <path d="M-130 -10 h260" stroke="${INK}" stroke-width="6"/>
+    <text y="28" text-anchor="middle" font-family="${FONT}" font-weight="900" font-size="38" fill="${INK}">FREIO</text></g>`;
 }
-function space(t, p) {   // cenário espaço: 3 camadas com paralaxe
-  return `<rect x="${-W}" y="${-H}" width="${3 * W}" height="${3 * H}" fill="${PAL.ceuNoite}"/>
-    <g transform="translate(${-p * 40} 0)"><circle cx="200" cy="300" r="420" fill="${PAL.ceuNoite2}" opacity=".6"/>${stars(7, 60, t)}</g>
-    <g transform="translate(${-p * 120} 0)">${stars(21, 25, t)}</g>`;
+
+/* ---------- Cenários (3 camadas: fundo, meio, frente) ---------- */
+function road(t, scroll) {
+  const m = (o, sp, w) => -(((scroll * sp) % w) + w) % w + o;
+  let mts = "", stripes = "", posts = "";
+  for (let i = -1; i < 5; i++) mts += `<path d="M${m(i * 600, .25, 600)} 1060 l300 -360 l300 360Z" fill="${i % 2 ? PAL.montanha : PAL.montanha2}" stroke="${INK}" stroke-width="${LW}" stroke-linejoin="round"/>`;
+  for (let i = -1; i < 8; i++) stripes += `<rect x="${m(i * 260, 1, 260)}" y="1395" width="150" height="26" rx="6" fill="${PAL.faixa}"/>`;
+  for (let i = -1; i < 4; i++) posts += `<rect x="${m(i * 480 + 100, .6, 480)}" y="1120" width="16" height="110" fill="${INK}"/>`;
+  return bleed(PAL.ceuTarde) + `<rect x="${-W}" y="600" width="${3 * W}" height="500" fill="${PAL.ceuTarde2}"/>
+    <circle cx="820" cy="520" r="130" fill="${PAL.sol}" stroke="${INK}" stroke-width="${LW}"/>
+    ${mts}<rect x="${-W}" y="1060" width="${3 * W}" height="200" fill="${PAL.grama}" stroke="${INK}" stroke-width="${LW}"/>${posts}
+    <rect x="${-W}" y="1230" width="${3 * W}" height="${H * 2}" fill="${PAL.asfalto}" stroke="${INK}" stroke-width="${LW}"/>${stripes}`;
 }
-function office(t, p, tint = PAL.sala) {   // cenário sala de controle
-  return `<rect x="${-W}" y="${-H}" width="${3 * W}" height="${3 * H}" fill="${tint}"/>
-    <g transform="translate(${-p * 30} 0)">
-      <rect x="-40" y="380" width="1200" height="520" fill="${PAL.salaSombra}" stroke="${INK}" stroke-width="${LW}"/>
-      ${[0, 1, 2, 3].map(i => `<rect x="${30 + i * 280}" y="430" width="230" height="160" rx="10" fill="${PAL.tela}" stroke="${INK}" stroke-width="${LW}"/>
-         <path d="M${60 + i * 280} ${520 + 30 * Math.sin(t * 3 + i)} q50 -60 100 0 t70 -20" stroke="${INK}" stroke-width="6" fill="none"/>`).join("")}
-    </g>
-    <g transform="translate(${-p * 80} 0)"><rect x="-1100" y="1330" width="3300" height="70" fill="${PAL.mesa}" stroke="${INK}" stroke-width="${LW}"/>
-      <rect x="-1100" y="1400" width="3300" height="2000" fill="#000" opacity=".25"/></g>`;
+function office(t, p) {
+  let win = "";
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
+    const on = ((i * 7 + j * 3) % 5) > 1;
+    win += `<rect x="${70 + i * 250}" y="${180 + j * 170}" width="170" height="120" rx="8" fill="${on ? PAL.janela : PAL.parede2}" stroke="${INK}" stroke-width="6"/>`;
+  }
+  return bleed(PAL.parede) + `<g transform="translate(${-p * 40} 0)">${win}</g>
+    <rect x="${-W}" y="1500" width="${3 * W}" height="${H * 2}" fill="${PAL.parede2}"/>`;
+}
+function desk(t, p) {
+  const code = [0, 1, 2, 3, 4].map(i => `<rect x="${640}" y="${985 + i * 30}" width="${60 + ((i * 53 + Math.floor(t * 3)) % 140)}" height="14" rx="7" fill="${PAL.tela}"/>`).join("");
+  return `<g transform="translate(${-p * 80} 0)">
+    <rect x="600" y="940" width="380" height="250" rx="16" fill="${PAL.monitor}" stroke="${INK}" stroke-width="${LW}"/>${code}
+    <rect x="760" y="1190" width="60" height="60" fill="${INK}"/>
+    <rect x="-200" y="1250" width="1500" height="60" rx="10" fill="${PAL.mesa}" stroke="${INK}" stroke-width="${LW}"/>
+    <rect x="-200" y="1310" width="1500" height="${H}" fill="#000" opacity=".25"/></g>`;
+}
+function capitol(x, y, s) {
+  let cols = "";
+  for (let i = 0; i < 9; i++) cols += `<rect x="${-320 + i * 76}" y="-160" width="36" height="160" fill="${PAL.predio}" stroke="${INK}" stroke-width="6"/>`;
+  return `<g transform="translate(${x} ${y}) scale(${s})">
+    <rect x="-420" y="0" width="840" height="60" fill="${PAL.predioSombra}" stroke="${INK}" stroke-width="${LW}"/>
+    <rect x="-360" y="-190" width="720" height="40" fill="${PAL.predio}" stroke="${INK}" stroke-width="${LW}"/>${cols}
+    <rect x="-180" y="-280" width="360" height="90" fill="${PAL.predio}" stroke="${INK}" stroke-width="${LW}"/>
+    <path d="M-170 -280 Q-170 -470 0 -480 Q170 -470 170 -280Z" fill="${PAL.predio}" stroke="${INK}" stroke-width="${LW}"/>
+    <path d="M60 -470 Q170 -440 170 -280 L100 -280 Q110 -420 60 -470Z" fill="${PAL.predioSombra}"/>
+    <rect x="-22" y="-560" width="44" height="80" fill="${PAL.predio}" stroke="${INK}" stroke-width="${LW}"/></g>`;
+}
+function hourglass(x, y, s, k) {      // k: 0 → areia toda em cima, 1 → toda embaixo
+  const top = 1 - k;
+  return `<g transform="translate(${x} ${y}) scale(${s})">
+    <rect x="-170" y="-330" width="340" height="40" rx="12" fill="${PAL.mesa}" stroke="${INK}" stroke-width="${LW}"/>
+    <rect x="-170" y="290" width="340" height="40" rx="12" fill="${PAL.mesa}" stroke="${INK}" stroke-width="${LW}"/>
+    <path d="M-130 -290 Q-130 -60 -14 0 Q-130 60 -130 290 L130 290 Q130 60 14 0 Q130 -60 130 -290Z" fill="#dff6ff" fill-opacity=".5" stroke="${INK}" stroke-width="${LW}"/>
+    ${top > 0.02 ? `<path d="M${-110 * top} ${-40 - 200 * top} Q0 ${-40 - 230 * top} ${110 * top} ${-40 - 200 * top} L14 -8 L-14 -8Z" fill="${PAL.amarelo}" stroke="${INK}" stroke-width="5"/>` : ""}
+    ${k < .98 ? `<rect x="-5" y="-8" width="10" height="${290 - 30 * k}" fill="${PAL.amarelo}"/>` : ""}
+    <path d="M-120 284 Q0 ${284 - 200 * k} 120 284Z" fill="${PAL.amarelo}" stroke="${INK}" stroke-width="5"/></g>`;
+}
+function tag(text, x, y, k, { fill = "#fff", size = 54 } = {}) {   // etiqueta de nome
+  if (k <= 0) return "";
+  const w = text.length * size * 0.66 + 60;
+  return `<g transform="translate(${x} ${y}) scale(${easeOut(k)})"><rect x="${-w / 2}" y="${-size * .9}" width="${w}" height="${size * 1.8}" rx="18" fill="${INK}" stroke="${fill}" stroke-width="5"/>
+    <text text-anchor="middle" dominant-baseline="middle" font-family="${FONT}" font-weight="900" font-size="${size}" fill="${fill}">${esc(text)}</text></g>`;
+}
+/* Composição da alavanca com os dois CEOs (cenas 1 e 11, e capa) */
+function brakeScene(t, pull, { robotX = 540, robotMood = "feliz", run = 0 } = {}) {
+  const ang = lerp(-28, 26, pull);
+  return road(t, run ? t * 900 : 0) +
+    robot(robotX, 1180, .62, t, { mood: robotMood, run }) +
+    lever(540, 1380, ang, 1.05) +
+    person("dario", { x: 290, y: 1300, s: 1.08, t, mood: "determinado", armR: -78 - 20 * pull, armL: 10 }) +
+    person("sam", { x: 790, y: 1300, s: 1.08, t, face: -1, mood: "serio", armR: -78 - 20 * pull, armL: 10 });
 }
 
 /* =====================================================================
    4. ROTEIRO — cada cena: duração, narração e desenho.
       Na narração, *palavra* vira destaque amarelo na legenda.
-      Para um Short novo, troque SÓ esta seção (e o elenco/paleta).
    ===================================================================== */
 const SCENES = [
-  { dur: 4.5, narr: "A NASA perdeu uma nave em *Marte* por causa de uma *conta*.",
+  { dur: 6, narr: "No mesmo dia, os chefes de duas rivais da IA pediram a mesma coisa: um *freio*.",
     draw(t, lt, k) {
-      const z = lerp(1.25, 1, easeOut(k));
-      return camera(space(t, k) + mars(540, 1500, 520, t) + probe(540, lerp(560, 640, k), 1.1, Math.sin(t * 1.5) * 6),
-        { z, cy: 1000 }) + label("?!", 860, 360, seg(lt, 2.6, 3.2), { size: 220, rot: 10 });
+      const pull = ease(seg(lt, 4.1, 4.6));
+      const rx = lt < 4.3 ? lerp(-120, 640, lt / 4.3) : 640 + 60 * easeOut(seg(lt, 4.3, 5));
+      return camera(brakeScene(t, pull, { robotX: rx, robotMood: pull > .5 ? "freado" : "feliz", run: pull > .5 ? 0 : 1 }),
+        { z: lerp(1.3, 1, easeOut(seg(lt, 0, 3))), cy: 1050, shake: lt > 4.3 && lt < 4.8 ? 12 : 0, t }) +
+        label("FREIO!", 540, 380, seg(lt, 4.5, 5), { size: 190, fill: PAL.alerta, rot: -6 });
     } },
-  { dur: 6, narr: "Uma equipe fazia a conta em *libra-força*. A outra esperava *newton*.",
+  { dur: 7, narr: "Trinta de novembro de 2026. Dario Amodei, CEO da Anthropic, a dona do Claude, publica um ensaio longo.",
     draw(t, lt, k) {
-      const a = lt < 3;
-      const pan = lerp(-80, 80, ease(k));
-      return camera(office(t, k) +
-        person("ana", { x: 300, y: 1170, s: 1.15, t, talk: a, mood: a ? "feliz" : "neutro", armR: a ? -70 + 15 * Math.sin(t * 6) : 0 }) +
-        person("beto", { x: 790, y: 1150, s: 1.15, t, talk: !a, face: -1, mood: !a ? "feliz" : "neutro", armR: !a ? -70 + 15 * Math.sin(t * 6) : 0 }),
-        { z: 1.08, cx: W / 2 + pan, cy: 1000 }) +
-        label("lbf", 300, 300, seg(lt, .4, .9), { fill: PAL.alerta, size: 170, rot: -6 }) +
-        label("N", 780, 300, seg(lt, 3.1, 3.6), { fill: PAL.dinheiro, size: 190, rot: 6 });
-    } },
-  { dur: 5, narr: "Os números passavam de um *software* pro outro. Ninguém *percebeu*.",
-    draw(t, lt, k) {
-      const r = rng(3); let nums = "";
-      for (let i = 0; i < 9; i++) {
-        const ph = (lt * .6 + r()) % 1;
-        nums += `<text x="${lerp(260, 820, ph)}" y="${560 + r() * 260 + Math.sin(ph * Math.PI) * -120}" font-family="${FONT}" font-size="64" font-weight="900"
-          fill="#fff" stroke="${INK}" stroke-width="10" paint-order="stroke" text-anchor="middle" opacity="${Math.sin(ph * Math.PI)}">${(r() * 900 | 0)}</text>`;
+      const r = rng(5); let pages = "";
+      for (let i = 0; i < 10; i++) {
+        const st = 3.5 + r() * 3, ph = seg(lt, st, st + 1.4);
+        if (ph <= 0) continue;
+        const px = lerp(760, 880 + r() * 300, ph), py = lerp(1020, 640 - r() * 300, easeOut(ph));
+        pages += `<g transform="translate(${px} ${py}) rotate(${(r() - .5) * 60 + ph * 90})"><rect x="-55" y="-70" width="110" height="140" rx="6" fill="${PAL.papel}" stroke="${INK}" stroke-width="6"/>
+          <path d="M-35 -40 h70 M-35 -15 h70 M-35 10 h50 M-35 35 h60" stroke="#999" stroke-width="7"/></g>`;
       }
-      return camera(office(t, k, "#327aa0") + nums +
-        person("ana", { x: 250, y: 1200, s: 1, t, mood: "feliz", armL: 20 }) +
-        person("beto", { x: 830, y: 1200, s: 1, t, face: -1, mood: "feliz", armL: 20 }),
-        { z: lerp(1, 1.15, ease(k)), cy: 950 });
+      return camera(office(t, k) + person("dario", { x: 360, y: 1260, s: 1.15, t, mood: "serio", talk: lt > 1.6 && lt < 5, armR: -72 + 8 * Math.sin(t * 18), armL: -60 + 8 * Math.cos(t * 17) }) +
+        desk(t, k) + pages, { z: lerp(1.05, 1.15, ease(k)), cx: lerp(500, 600, ease(k)), cy: 1000 }) +
+        label("30/11/2026", 540, 290, seg(lt, .2, .7), { size: 130 }) +
+        tag("DARIO AMODEI · ANTHROPIC", 540, 470, seg(lt, 1.6, 2.1));
     } },
-  { dur: 6.5, narr: "Em setembro de *1999*, a sonda chegou em Marte baixo demais. E *sumiu*.",
+  { dur: 7, narr: "A notícia: a Anthropic adiou o treino do seu próximo modelo para, no mínimo, *janeiro*. Motivo: segurança.",
     draw(t, lt, k) {
-      const d = ease(seg(lt, 1, 5.2));
-      const ang = lerp(-60, 40, d), px = 540 + Math.cos(ang * Math.PI / 180) * lerp(760, 470, d), py = 1350 + Math.sin(ang * Math.PI / 180) * lerp(760, 470, d);
-      const gone = seg(lt, 4.6, 5.3);
-      return camera(space(t, k) + mars(540, 1350, 400, t) +
-        `<circle cx="540" cy="1350" r="470" fill="none" stroke="${PAL.alerta}" stroke-width="8" stroke-dasharray="26 22" opacity=".8"/>` +
-        (gone < 1 ? `<g opacity="${1 - gone}">${probe(px, py, .45, ang + 90, gone > 0 ? 1 : 0)}</g>` : "") +
-        (gone > 0 ? `<circle cx="${px}" cy="${py}" r="${40 + 220 * gone}" fill="${PAL.amarelo}" opacity="${1 - gone}" stroke="${INK}" stroke-width="8"/>` : ""),
-        { z: lerp(1, 1.3, d), cx: lerp(540, px, .5 * d), cy: lerp(1150, py, .5 * d), shake: gone > 0 && gone < 1 ? 14 : 0, t }) +
-        label("23/09/1999", 540, 330, seg(lt, .3, .8), { size: 120 });
+      const months = ["NOV", "DEZ", "JAN"], idx = lt < 2.2 ? 0 : lt < 3.4 ? 1 : 2;
+      const flip = idx < 2 ? seg(lt, idx === 0 ? 1.8 : 3.0, idx === 0 ? 2.2 : 3.4) : 0;
+      const pop = idx === 2 ? back(seg(lt, 3.4, 3.8)) : 1;
+      const cal = `<g transform="translate(540 560) scale(${pop})">
+        <rect x="-260" y="-250" width="520" height="500" rx="30" fill="${PAL.papel}" stroke="${INK}" stroke-width="${LW}"/>
+        <rect x="-260" y="-250" width="520" height="130" rx="30" fill="${PAL.calendario}" stroke="${INK}" stroke-width="${LW}"/>
+        <circle cx="-150" cy="-250" r="20" fill="${INK}"/><circle cx="150" cy="-250" r="20" fill="${INK}"/>
+        <text y="70" text-anchor="middle" font-family="${FONT}" font-weight="900" font-size="190" fill="${idx === 2 ? PAL.calendario : INK}">${months[idx]}</text>
+        ${flip > 0 ? `<g transform="translate(0 -120) rotate(${-flip * 70}) translate(0 ${flip * 200})" opacity="${1 - flip}"><rect x="-260" y="0" width="520" height="370" fill="${PAL.papel}" stroke="${INK}" stroke-width="6"/></g>` : ""}
+      </g>`;
+      const shield = seg(lt, 5.2, 5.6) > 0 ? `<g transform="translate(830 1330) scale(${back(seg(lt, 5.2, 5.6))})"><path d="M0 -110 L95 -70 Q95 40 0 110 Q-95 40 -95 -70Z" fill="${PAL.verde}" stroke="${INK}" stroke-width="${LW}"/>
+        <path d="M-40 0 l30 30 l55 -60" stroke="${INK}" stroke-width="16" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>` : "";
+      return camera(bleed("#3b4a8a") + `<rect x="${-W}" y="1470" width="${3 * W}" height="${H}" fill="#2c3870"/>` + cal +
+        robot(420, 1470, .95, t, { mood: "pausa" }) + shield, { z: lerp(1, 1.1, ease(k)), cy: 950 });
     } },
-  { dur: 5, narr: "Um programa de *US$ 327,6 milhões*.",
+  { dur: 8, narr: "E propôs um *limite de velocidade*: esperar antes de usar uma IA nova pra criar a próxima IA.",
     draw(t, lt, k) {
-      const r = rng(11); let notes = "";
-      for (let i = 0; i < 14; i++) {
-        const x = r() * W, sp = 300 + r() * 300, y = ((lt * sp + r() * 2000) % 2200) - 200, rot = Math.sin(t * 2 + i) * 30;
-        notes += `<g transform="translate(${x} ${y}) rotate(${rot})"><rect x="-70" y="-36" width="140" height="72" rx="6" fill="${PAL.dinheiro}" stroke="${INK}" stroke-width="7"/>
-          <circle r="20" fill="none" stroke="${INK}" stroke-width="5"/></g>`;
+      const scroll = lt < 3 ? lt * 700 : 2100 + 200 * easeOut(seg(lt, 3, 4));
+      const sign = `<g transform="translate(540 ${lerp(-300, 470, back(seg(lt, .4, 1.1)))})">
+        <rect x="-14" y="120" width="28" height="500" fill="#777" stroke="${INK}" stroke-width="6"/>
+        <circle r="170" fill="#fff" stroke="${PAL.alerta}" stroke-width="40"/><circle r="190" fill="none" stroke="${INK}" stroke-width="${LW}"/>
+        <text y="-30" text-anchor="middle" font-family="${FONT}" font-weight="900" font-size="54" fill="${INK}">LIMITE</text>
+        <text y="70" text-anchor="middle" font-family="${FONT}" font-weight="900" font-size="120" fill="${INK}">IA</text></g>`;
+      const ghost = seg(lt, 4.4, 5.2);
+      return camera(road(t, scroll) + sign +
+        robot(lerp(200, 330, easeOut(seg(lt, 0, 3.5))), 1380, .7, t, { mood: lt < 3.5 ? "feliz" : "freado", run: lt < 3.3 ? 1 : 0 }) +
+        (ghost > 0 ? `<g opacity="${.25 + .35 * ghost}" stroke-dasharray="18 14">${robot(800, 1390, 1.05 * easeOut(ghost), t, { mood: "pausa" })}</g>` : "") +
+        (lt > 5 ? hourglass(560, 1180, .32, seg(lt, 5, 8)) : ""),
+        { z: 1.05, cx: lerp(470, 610, ease(k)), cy: 1000 });
+    } },
+  { dur: 7, narr: "Na própria empresa, o teste é de *14 dias*. Na lei, ele sugere um prazo maior.",
+    draw(t, lt, k) {
+      const punch = lt > 1.0 && lt < 1.3 ? lerp(1.08, 1, seg(lt, 1.0, 1.3)) : 1;
+      return camera(bleed("#4a3f8f") + `<circle cx="540" cy="900" r="${520 + 20 * Math.sin(t * 2)}" fill="#5a4fa6"/>` +
+        hourglass(540, 900, 1.25, seg(lt, .3, 6.5)), { z: lerp(1, 1.12, ease(k)) * punch, cy: 950 }) +
+        label("14 DIAS", 540, 320, seg(lt, .9, 1.3), { size: 170 }) +
+        tag("NA LEI: PRAZO MAIOR", 540, 1560, seg(lt, 4.2, 4.6), { fill: PAL.amarelo, size: 56 });
+    } },
+  { dur: 7, narr: "Ele também defende que o Congresso dos EUA possa *pausar* a IA mais avançada, por um tempo.",
+    draw(t, lt, k) {
+      const pb = back(seg(lt, 3.0, 3.5));
+      const glow = lt > 3.3 ? .5 + .5 * Math.sin(t * 6) : 0;
+      return camera(bleed(PAL.noite) + `<circle cx="540" cy="600" r="600" fill="${PAL.noite2}"/>` + stars(9, 40, t, 900) +
+        `<g opacity=".55">${robot(540, 1080, 1.9, t, { mood: lt > 3.3 ? "pausa" : "grande" })}</g>` +
+        capitol(540, 1240, 1.05) + `<rect x="${-W}" y="1300" width="${3 * W}" height="${H}" fill="#1f6b45" stroke="${INK}" stroke-width="${LW}"/>` +
+        (pb > 0 ? `<g transform="translate(540 330) scale(${pb})"><circle r="${150 + 20 * glow}" fill="${PAL.amarelo}" opacity=".35"/><circle r="140" fill="${PAL.alerta}" stroke="${INK}" stroke-width="${LW}"/>
+          <rect x="-50" y="-60" width="34" height="120" rx="8" fill="#fff"/><rect x="16" y="-60" width="34" height="120" rx="8" fill="#fff"/></g>` : ""),
+        { z: lerp(1.2, 1, easeOut(k)), cy: 900 });
+    } },
+  { dur: 8, narr: "Horas depois, Sam Altman, da OpenAI, responde. E concorda. No *aniversário de 4 anos* do ChatGPT.",
+    draw(t, lt, k) {
+      const r = rng(17); let conf = "", flags = "";
+      for (let i = 0; i < 26; i++) {
+        const x = r() * W, sp = 250 + r() * 250, y = ((lt * sp + r() * 2200) % 2200) - 200, col = [PAL.amarelo, PAL.verde, "#ff7ab6", "#7ad3ff"][i % 4];
+        if (lt > 4.6) conf += `<rect x="${x}" y="${y}" width="22" height="34" fill="${col}" transform="rotate(${t * 200 + i * 40} ${x} ${y})"/>`;
       }
-      return camera(`<rect x="${-W}" y="${-H}" width="${3 * W}" height="${3 * H}" fill="#2a2150"/>` + notes +
-        person("ana", { x: 330, y: 1300, s: 1.1, t, mood: "choque" , armL: -150, armR: -150 }) +
-        person("beto", { x: 760, y: 1300, s: 1.1, t, face: -1, mood: "choque", armL: -150, armR: -150 }),
-        { z: lerp(1.15, 1, easeOut(k)), cy: 1000, shake: lt < .4 ? 10 : 0, t }) +
-        label("US$ 327,6", 540, 360, seg(lt, .2, .7), { size: 150 }) +
-        label("MILHÕES", 540, 540, seg(lt, .6, 1.1), { size: 130, rot: 3, fill: "#fff" });
+      for (let i = 0; i < 9; i++) flags += `<path d="M${i * 130} ${120 + 30 * Math.sin(i)} l65 0 l-32 70Z" fill="${["#ff7ab6", PAL.amarelo, "#7ad3ff"][i % 3]}" stroke="${INK}" stroke-width="5"/>`;
+      const candles = [0, 1, 2, 3].map(i => { const cx = 420 + i * 80, fl = 1 + .15 * Math.sin(t * 20 + i * 2);
+        return `<rect x="${cx - 10}" y="1100" width="20" height="70" fill="${PAL.vela}" stroke="${INK}" stroke-width="5"/>
+          <ellipse cx="${cx}" cy="${1080}" rx="${12 * fl}" ry="${24 * fl}" fill="${PAL.chama}" stroke="${INK}" stroke-width="4"/>`; }).join("");
+      const push = lt > 4.6 && lt < 5 ? 1.06 : 1;
+      return camera(bleed(PAL.festa) + `<path d="M-40 140 Q540 260 1120 140" stroke="${INK}" stroke-width="5" fill="none"/>` + flags +
+        person("sam", { x: 540, y: 1150, s: 1.15, t, mood: lt > 4.6 ? "feliz" : "serio", talk: lt > 1.8 && lt < 4.2, armL: 10, armR: 10 }) +
+        `<rect x="-200" y="1300" width="1480" height="${H}" fill="${PAL.festa2}" stroke="${INK}" stroke-width="${LW}"/>
+         <rect x="330" y="1160" width="420" height="160" rx="22" fill="${PAL.bolo}" stroke="${INK}" stroke-width="${LW}"/>
+         <path d="M330 1200 Q380 1240 430 1200 Q480 1240 540 1200 Q600 1240 650 1200 Q700 1240 750 1200 V1180 Q750 1160 728 1160 H352 Q330 1160 330 1180Z" fill="${PAL.glace}" stroke="${INK}" stroke-width="6"/>` +
+        candles + conf, { z: lerp(1, 1.1, ease(k)) * push, cy: 1000, shake: lt > 4.6 && lt < 4.9 ? 10 : 0, t }) +
+        tag("SAM ALTMAN · OPENAI", 540, 470, seg(lt, .6, 1.1)) +
+        label("4 ANOS", 540, 300, seg(lt, 4.6, 5), { size: 170, rot: 5 });
     } },
-  { dur: 5, narr: "Tudo por causa de uma *unidade* de medida.",
+  { dur: 8, narr: "A proposta dele: limitar o quanto uma *superinteligência* pode ficar mais capaz que as pessoas.",
     draw(t, lt, k) {
-      return camera(space(t, k) + mars(540, 1500, 520, t) + probe(540, 640, 1.1, Math.sin(t * 1.5) * 6),
-        { z: lerp(1, 1.25, ease(k)), cy: 1000 }) +
-        label("lbf ≠ N", 540, 230, seg(lt, .3, .8), { size: 170, fill: PAL.alerta });
+      const grow = easeOut(seg(lt, .5, 4.5));
+      const s = lerp(.5, 2.15, grow);                 // topo do robô ≈ 1480 - 392*s
+      const hit = lt > 4.5 && lt < 4.9;
+      return camera(bleed("#2b5f8a") + `<rect x="${-W}" y="1480" width="${3 * W}" height="${H}" fill="#204a6c" stroke="${INK}" stroke-width="${LW}"/>` +
+        `<rect x="40" y="260" width="60" height="1220" fill="${PAL.papel}" stroke="${INK}" stroke-width="6"/>` +
+        [...Array(12)].map((_, i) => `<path d="M40 ${300 + i * 100} h${i % 2 ? 22 : 40}" stroke="${INK}" stroke-width="6"/>`).join("") +
+        robot(600, 1480, s, t, { mood: lt > 4.5 ? "freado" : "grande" }) +
+        `<path d="M-200 ${612} H1280" stroke="${PAL.alerta}" stroke-width="22" stroke-dasharray="60 30"/>
+         <rect x="660" y="540" width="300" height="70" rx="12" fill="${PAL.alerta}" stroke="${INK}" stroke-width="6"/>
+         <text x="810" y="590" text-anchor="middle" font-family="${FONT}" font-weight="900" font-size="46" fill="#fff">LIMITE</text>` +
+        person("dario", { x: 230, y: 1440, s: .62, t, mood: "preocupado" }) +
+        person("sam", { x: 960, y: 1440, s: .62, t, face: -1, mood: "preocupado" }),
+        { z: 1.05, cy: lerp(1150, 880, ease(k)), shake: hit ? 14 : 0, t });
+    } },
+  { dur: 7, narr: "E exigir prova de *segurança* antes de cruzar cada novo nível.",
+    draw(t, lt, k) {
+      const step = i => ({ x: 170 + i * 250, y: 1600 - i * 260 });
+      let stairs = "";
+      for (let i = 0; i < 4; i++) { const p = step(i);
+        stairs += `<rect x="${p.x - 130}" y="${p.y}" width="${W}" height="${H}" fill="${i % 2 ? "#3f8f7a" : "#4aa38c"}" stroke="${INK}" stroke-width="${LW}"/>
+          <text x="${p.x - 110}" y="${p.y + 80}" font-family="${FONT}" font-weight="900" font-size="54" fill="${INK}" opacity=".5">NÍVEL ${i + 1}</text>`;
+      }
+      const pos = clamp(lt / 6.2 * 3, 0, 3), i0 = Math.floor(pos), f = pos - i0;
+      const a = step(Math.min(i0, 3)), b = step(Math.min(i0 + 1, 3));
+      const wait = ease(seg(f, .45, 1));
+      const rx = lerp(a.x, b.x, wait), ry = lerp(a.y, b.y, wait) - Math.sin(wait * Math.PI) * 120;
+      let gates = "";
+      for (let g = 1; g < 4; g++) { const p = step(g), passed = pos >= g - .55;
+        gates += `<g transform="translate(${p.x - 110} ${p.y})"><rect x="-10" y="-240" width="20" height="240" fill="${INK}"/>
+          ${passed ? `<g transform="translate(40 -310) scale(${back(clamp((pos - (g - .55)) * 4))})"><circle r="52" fill="${PAL.verde}" stroke="${INK}" stroke-width="7"/><path d="M-22 0 l15 16 l30 -32" stroke="${INK}" stroke-width="11" fill="none" stroke-linecap="round"/></g>`
+                   : `<rect x="10" y="-150" width="12" height="150" fill="${PAL.alerta}"/><g transform="translate(40 -300)"><rect x="-34" y="-10" width="68" height="56" rx="10" fill="${PAL.amarelo}" stroke="${INK}" stroke-width="6"/><path d="M-20 -10 v-18 a20 20 0 0 1 40 0 v18" stroke="${INK}" stroke-width="8" fill="none"/></g>`}</g>`; }
+      return camera(bleed("#2f6f8f") + stairs + gates + robot(rx, ry, .55, t, { mood: "feliz", run: wait > 0 && wait < 1 ? 1 : 0 }),
+        { z: 1.15, cx: lerp(rx, 540, .4), cy: lerp(ry - 250, 1000, .3) });
+    } },
+  { dur: 7, narr: "Detalhe: a Anthropic tinha estreado na bolsa onze dias antes. E as ações *subiram* nesse dia.",
+    draw(t, lt, k) {
+      const r = rng(77), pts = [];
+      for (let i = 0; i <= 24; i++) { const x = 90 + i * 37.5, base = lerp(1250, 1080, i / 24), j = (r() - .5) * 140;
+        pts.push([x, i > 20 ? lerp(base, 560, (i - 20) / 4) : base + j]); }
+      const draw = seg(lt, .3, 5.2) * 24;
+      const shown = pts.filter((p, i) => i <= draw);
+      const tip = shown.at(-1);
+      let grid = "";
+      for (let i = 0; i < 12; i++) grid += `<path d="M${i * 100} -800 V2800 M-1000 ${i * 160} H2200" stroke="${PAL.bolsaGrade}" stroke-width="3"/>`;
+      return camera(bleed(PAL.bolsa) + grid +
+        `<polyline points="${shown.map(p => p.join(",")).join(" ")}" fill="none" stroke="${INK}" stroke-width="30" stroke-linejoin="round" stroke-linecap="round"/>
+         <polyline points="${shown.map(p => p.join(",")).join(" ")}" fill="none" stroke="${PAL.verde}" stroke-width="16" stroke-linejoin="round" stroke-linecap="round"/>
+         <circle cx="${tip[0]}" cy="${tip[1]}" r="22" fill="${PAL.verde}" stroke="${INK}" stroke-width="7"/>
+         <rect x="390" y="1480" width="300" height="130" rx="20" fill="${INK}" stroke="${PAL.verde}" stroke-width="6"/>
+         <text x="540" y="1572" text-anchor="middle" font-family="${FONT}" font-weight="900" font-size="80" fill="${PAL.verde}">ANT</text>`,
+        { z: lerp(1.05, 1.12, ease(k)), cx: lerp(500, 580, ease(k)), cy: 1000 }) +
+        tag("19/11 · US$ 83", 300, 520, seg(lt, .5, 1), { size: 50 }) +
+        label("US$ 100+", 560, 330, seg(lt, 5.0, 5.4), { size: 140, fill: PAL.verde, rot: -5 });
+    } },
+  { dur: 6, narr: "Quem constrói a IA pedindo pra ir mais *devagar*. Você confia?",
+    draw(t, lt, k) {
+      return camera(brakeScene(t, 1, { robotX: 700, robotMood: "freado" }), { z: lerp(1, 1.3, ease(k)), cy: 1050 }) +
+        label("VOCÊ CONFIA?", 540, 360, seg(lt, 3.6, 4.1), { size: 130, fill: "#fff", rot: -3 });
     } },
 ];
 
-/* Capa (tecla C): personagem em close + 2 a 4 palavras no terço de cima */
+/* Capa (tecla C): personagens em close + 2 a 4 palavras no terço de cima */
 function drawCover(t = 2) {
-  return office(t, 0, "#327aa0") +
-    camera(person("ana", { x: 540, y: 1350, s: 2.2, t, mood: "choque", bob: false }), { z: 1, cy: 960 }) +
-    label("UM ERRO", 540, 300, 1, { size: 170, fill: "#fff", rot: -3 }) +
-    label("DE US$ 327 MI", 540, 500, 1, { size: 120, rot: 2 });
+  return camera(brakeScene(t, .6, { robotX: 540, robotMood: "freado" }), { z: 1.35, cy: 1080 }) +
+    label("FREIO NA IA?", 540, 300, 1, { size: 150, rot: -3 }) +
+    label("ALTMAN × AMODEI", 540, 480, 1, { size: 92, fill: "#fff", rot: 2 });
 }
 
 /* =====================================================================
