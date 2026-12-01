@@ -19,7 +19,16 @@ renderiza quadro a quadro com Chromium + ffmpeg. Tudo em português do Brasil.
    sem borda preta quando a câmera afasta, personagens com as mesmas cores, nada parado > 2 s.
 5. **Render**: `node tools/render.cjs shorts/<slug>/short.html` → `short.mp4` + `capa.png`.
    Confirme com `ffprobe` (1080x1920, h264, 30 fps, yuv420p).
-6. **Publicação**: prompt 9 no fim do `roteiro.md`; som e envio em `docs/publicacao.md`.
+6. **Narração (opcional)** — voz neural da Microsoft (pt-BR Antonio, Francisca ou Thalita) via `edge-tts`:
+   `node tools/render.cjs shorts/<slug>/short.html --scenes`, depois
+   `python3 tools/narrar.py shorts/<slug> --voz pt-BR-AntonioNeural` (gera `narracao.wav` + `timing.js`;
+   a legenda passa a seguir a voz e cenas curtas são esticadas), depois
+   `node tools/render.cjs shorts/<slug>/short.html --audio shorts/<slug>/narracao.wav` → `final.mp4`.
+   Use `cue("palavra", reserva)` nas cenas pra efeitos caírem na hora em que a palavra é falada.
+   Campo `fala` na cena = texto falado diferente da legenda (ex.: "EUA" → "Estados Unidos").
+   Precisa do host `speech.platform.bing.com` liberado. É uso não oficial do serviço do Edge:
+   pra canal monetizado, recomende o Azure AI Speech.
+7. **Publicação**: prompt 9 no fim do `roteiro.md`; som e envio em `docs/publicacao.md`.
 
 ## Regras do motor (`template/short.html`)
 

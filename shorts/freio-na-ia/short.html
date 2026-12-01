@@ -27,6 +27,7 @@
 <body>
 <div id="stage"><svg id="svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920"></svg><div id="cards"></div></div>
 <div id="hint">Espaço: play/pausa · R: zero · ←/→: 1 s · 1–9: cenas · C: capa · <span id="clock">0.0 s</span></div>
+<script src="timing.js"></script>  <!-- opcional: gerado por tools/narrar.py -->
 <script>
 "use strict";
 /* =====================================================================
@@ -310,11 +311,11 @@ function brakeScene(t, pull, { robotX = 540, robotMood = "feliz", run = 0 } = {}
 const SCENES = [
   { dur: 6, narr: "No mesmo dia, os chefes de duas rivais da IA pediram a mesma coisa: um *freio*.",
     draw(t, lt, k) {
-      const pull = ease(seg(lt, 4.1, 4.6));
-      const rx = lt < 4.3 ? lerp(-120, 640, lt / 4.3) : 640 + 60 * easeOut(seg(lt, 4.3, 5));
+      const F = cue("freio", 4.5), pull = ease(seg(lt, F - .4, F + .1));
+      const rx = lt < F - .2 ? lerp(-120, 640, lt / (F - .2)) : 640 + 60 * easeOut(seg(lt, F - .2, F + .5));
       return camera(brakeScene(t, pull, { robotX: rx, robotMood: pull > .5 ? "freado" : "feliz", run: pull > .5 ? 0 : 1 }),
-        { z: lerp(1.3, 1, easeOut(seg(lt, 0, 3))), cy: 1050, shake: lt > 4.3 && lt < 4.8 ? 12 : 0, t }) +
-        label("FREIO!", 540, 380, seg(lt, 4.5, 5), { size: 190, fill: PAL.alerta, rot: -6 });
+        { z: lerp(1.3, 1, easeOut(seg(lt, 0, 3))), cy: 1050, shake: lt > F - .2 && lt < F + .3 ? 12 : 0, t }) +
+        label("FREIO!", 540, 380, seg(lt, F, F + .5), { size: 190, fill: PAL.alerta, rot: -6 });
     } },
   { dur: 7, narr: "Trinta de novembro de 2026. Dario Amodei, CEO da Anthropic, a dona do Claude, publica um ensaio longo.",
     draw(t, lt, k) {
@@ -326,17 +327,17 @@ const SCENES = [
         pages += `<g transform="translate(${px} ${py}) rotate(${(r() - .5) * 60 + ph * 90})"><rect x="-55" y="-70" width="110" height="140" rx="6" fill="${PAL.papel}" stroke="${INK}" stroke-width="6"/>
           <path d="M-35 -40 h70 M-35 -15 h70 M-35 10 h50 M-35 35 h60" stroke="#999" stroke-width="7"/></g>`;
       }
-      return camera(office(t, k) + person("dario", { x: 360, y: 1260, s: 1.15, t, mood: "serio", talk: lt > 1.6 && lt < 5, armR: -72 + 8 * Math.sin(t * 18), armL: -60 + 8 * Math.cos(t * 17) }) +
+      return camera(office(t, k) + person("dario", { x: 360, y: 1260, s: 1.15, t, mood: "serio", talk: lt > cue("dario", 1.6) && speaking(lt), armR: -72 + 8 * Math.sin(t * 18), armL: -60 + 8 * Math.cos(t * 17) }) +
         desk(t, k) + pages, { z: lerp(1.05, 1.15, ease(k)), cx: lerp(500, 600, ease(k)), cy: 1000 }) +
         label("30/11/2026", 540, 290, seg(lt, .2, .7), { size: 130 }) +
-        tag("DARIO AMODEI · ANTHROPIC", 540, 470, seg(lt, 1.6, 2.1)) +
-        card("dario", 820, 800, 330, seg(lt, 1.6, 2.1) * (1 - seg(lt, 5.6, 6.0)), 4);
+        tag("DARIO AMODEI · ANTHROPIC", 540, 470, seg(lt, cue("dario", 1.6), cue("dario", 1.6) + .5)) +
+        card("dario", 820, 800, 330, seg(lt, cue("dario", 1.6), cue("dario", 1.6) + .5) * (1 - seg(lt, cue("publica", 5.6), cue("publica", 5.6) + .4)), 4);
     } },
   { dur: 7, narr: "A notícia: a Anthropic adiou o treino do seu próximo modelo para, no mínimo, *janeiro*. Motivo: segurança.",
     draw(t, lt, k) {
-      const months = ["NOV", "DEZ", "JAN"], idx = lt < 2.2 ? 0 : lt < 3.4 ? 1 : 2;
-      const flip = idx < 2 ? seg(lt, idx === 0 ? 1.8 : 3.0, idx === 0 ? 2.2 : 3.4) : 0;
-      const pop = idx === 2 ? back(seg(lt, 3.4, 3.8)) : 1;
+      const J = cue("janeiro", 3.6), months = ["NOV", "DEZ", "JAN"], idx = lt < J - 1.4 ? 0 : lt < J - .2 ? 1 : 2;
+      const flip = idx < 2 ? seg(lt, idx === 0 ? J - 1.8 : J - .6, idx === 0 ? J - 1.4 : J - .2) : 0;
+      const pop = idx === 2 ? back(seg(lt, J - .2, J + .2)) : 1;
       const cal = `<g transform="translate(540 560) scale(${pop})">
         <rect x="-260" y="-250" width="520" height="500" rx="30" fill="${PAL.papel}" stroke="${INK}" stroke-width="${LW}"/>
         <rect x="-260" y="-250" width="520" height="130" rx="30" fill="${PAL.calendario}" stroke="${INK}" stroke-width="${LW}"/>
@@ -344,7 +345,7 @@ const SCENES = [
         <text y="70" text-anchor="middle" font-family="${FONT}" font-weight="900" font-size="190" fill="${idx === 2 ? PAL.calendario : INK}">${months[idx]}</text>
         ${flip > 0 ? `<g transform="translate(0 -120) rotate(${-flip * 70}) translate(0 ${flip * 200})" opacity="${1 - flip}"><rect x="-260" y="0" width="520" height="370" fill="${PAL.papel}" stroke="${INK}" stroke-width="6"/></g>` : ""}
       </g>`;
-      const shield = seg(lt, 5.2, 5.6) > 0 ? `<g transform="translate(830 1330) scale(${back(seg(lt, 5.2, 5.6))})"><path d="M0 -110 L95 -70 Q95 40 0 110 Q-95 40 -95 -70Z" fill="${PAL.verde}" stroke="${INK}" stroke-width="${LW}"/>
+      const SG = cue("seguranca", 5.2), shield = seg(lt, SG, SG + .4) > 0 ? `<g transform="translate(830 1330) scale(${back(seg(lt, SG, SG + .4))})"><path d="M0 -110 L95 -70 Q95 40 0 110 Q-95 40 -95 -70Z" fill="${PAL.verde}" stroke="${INK}" stroke-width="${LW}"/>
         <path d="M-40 0 l30 30 l55 -60" stroke="${INK}" stroke-width="16" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>` : "";
       return camera(bleed("#3b4a8a") + `<rect x="${-W}" y="1470" width="${3 * W}" height="${H}" fill="#2c3870"/>` + cal +
         robot(420, 1470, .95, t, { mood: "pausa" }) + shield, { z: lerp(1, 1.1, ease(k)), cy: 950 });
@@ -366,18 +367,19 @@ const SCENES = [
     } },
   { dur: 7, narr: "Na própria empresa, o teste é de *14 dias*. Na lei, ele sugere um prazo maior.",
     draw(t, lt, k) {
-      const punch = lt > 1.0 && lt < 1.3 ? lerp(1.08, 1, seg(lt, 1.0, 1.3)) : 1;
+      const N = cue("14", 1.0), punch = lt > N && lt < N + .3 ? lerp(1.08, 1, seg(lt, N, N + .3)) : 1;
       return camera(bleed("#4a3f8f") + `<circle cx="540" cy="900" r="${520 + 20 * Math.sin(t * 2)}" fill="#5a4fa6"/>` +
         hourglass(540, 900, 1.25, seg(lt, .3, 6.5)), { z: lerp(1, 1.12, ease(k)) * punch, cy: 950 }) +
-        label("14 DIAS", 540, 320, seg(lt, .9, 1.3), { size: 170 }) +
-        tag("NA LEI: PRAZO MAIOR", 540, 1560, seg(lt, 4.2, 4.6), { fill: PAL.amarelo, size: 56 });
+        label("14 DIAS", 540, 320, seg(lt, N - .1, N + .3), { size: 170 }) +
+        tag("NA LEI: PRAZO MAIOR", 540, 1560, seg(lt, cue("lei", 4.2), cue("lei", 4.2) + .4), { fill: PAL.amarelo, size: 56 });
     } },
   { dur: 7, narr: "Ele também defende que o Congresso dos EUA possa *pausar* a IA mais avançada, por um tempo.",
+    fala: "Ele também defende que o Congresso dos Estados Unidos possa pausar a IA mais avançada, por um tempo.",
     draw(t, lt, k) {
-      const pb = back(seg(lt, 3.0, 3.5));
-      const glow = lt > 3.3 ? .5 + .5 * Math.sin(t * 6) : 0;
+      const P = cue("pausar", 3.0), pb = back(seg(lt, P, P + .5));
+      const glow = lt > P + .3 ? .5 + .5 * Math.sin(t * 6) : 0;
       return camera(bleed(PAL.noite) + `<circle cx="540" cy="600" r="600" fill="${PAL.noite2}"/>` + stars(9, 40, t, 900) +
-        `<g opacity=".55">${robot(540, 1080, 1.9, t, { mood: lt > 3.3 ? "pausa" : "grande" })}</g>` +
+        `<g opacity=".55">${robot(540, 1080, 1.9, t, { mood: lt > P + .3 ? "pausa" : "grande" })}</g>` +
         capitol(540, 1240, 1.05) + `<rect x="${-W}" y="1300" width="${3 * W}" height="${H}" fill="#1f6b45" stroke="${INK}" stroke-width="${LW}"/>` +
         (pb > 0 ? `<g transform="translate(540 330) scale(${pb})"><circle r="${150 + 20 * glow}" fill="${PAL.amarelo}" opacity=".35"/><circle r="140" fill="${PAL.alerta}" stroke="${INK}" stroke-width="${LW}"/>
           <rect x="-50" y="-60" width="34" height="120" rx="8" fill="#fff"/><rect x="16" y="-60" width="34" height="120" rx="8" fill="#fff"/></g>` : ""),
@@ -385,25 +387,26 @@ const SCENES = [
     } },
   { dur: 8, narr: "Horas depois, Sam Altman, da OpenAI, responde. E concorda. No *aniversário de 4 anos* do ChatGPT.",
     draw(t, lt, k) {
+      const A = cue("aniversario", 4.6), Q = cue("4", A + .6), S = cue("sam", .6);
       const r = rng(17); let conf = "", flags = "";
       for (let i = 0; i < 26; i++) {
         const x = r() * W, sp = 250 + r() * 250, y = ((lt * sp + r() * 2200) % 2200) - 200, col = [PAL.amarelo, PAL.verde, "#ff7ab6", "#7ad3ff"][i % 4];
-        if (lt > 4.6) conf += `<rect x="${x}" y="${y}" width="22" height="34" fill="${col}" transform="rotate(${t * 200 + i * 40} ${x} ${y})"/>`;
+        if (lt > Q) conf += `<rect x="${x}" y="${y}" width="22" height="34" fill="${col}" transform="rotate(${t * 200 + i * 40} ${x} ${y})"/>`;
       }
       for (let i = 0; i < 9; i++) flags += `<path d="M${i * 130} ${120 + 30 * Math.sin(i)} l65 0 l-32 70Z" fill="${["#ff7ab6", PAL.amarelo, "#7ad3ff"][i % 3]}" stroke="${INK}" stroke-width="5"/>`;
       const candles = [0, 1, 2, 3].map(i => { const cx = 420 + i * 80, fl = 1 + .15 * Math.sin(t * 20 + i * 2);
         return `<rect x="${cx - 10}" y="1100" width="20" height="70" fill="${PAL.vela}" stroke="${INK}" stroke-width="5"/>
           <ellipse cx="${cx}" cy="${1080}" rx="${12 * fl}" ry="${24 * fl}" fill="${PAL.chama}" stroke="${INK}" stroke-width="4"/>`; }).join("");
-      const push = lt > 4.6 && lt < 5 ? 1.06 : 1;
+      const push = lt > Q && lt < Q + .4 ? 1.06 : 1;
       return camera(bleed(PAL.festa) + `<path d="M-40 140 Q540 260 1120 140" stroke="${INK}" stroke-width="5" fill="none"/>` + flags +
-        person("sam", { x: 540, y: 1150, s: 1.15, t, mood: lt > 4.6 ? "feliz" : "serio", talk: lt > 1.8 && lt < 4.2, armL: 10, armR: 10 }) +
+        person("sam", { x: 540, y: 1150, s: 1.15, t, mood: lt > Q ? "feliz" : "serio", talk: lt > cue("responde", 1.8) && lt < A && speaking(lt), armL: 10, armR: 10 }) +
         `<rect x="-200" y="1300" width="1480" height="${H}" fill="${PAL.festa2}" stroke="${INK}" stroke-width="${LW}"/>
          <rect x="330" y="1160" width="420" height="160" rx="22" fill="${PAL.bolo}" stroke="${INK}" stroke-width="${LW}"/>
          <path d="M330 1200 Q380 1240 430 1200 Q480 1240 540 1200 Q600 1240 650 1200 Q700 1240 750 1200 V1180 Q750 1160 728 1160 H352 Q330 1160 330 1180Z" fill="${PAL.glace}" stroke="${INK}" stroke-width="6"/>` +
-        candles + conf, { z: lerp(1, 1.1, ease(k)) * push, cy: 1000, shake: lt > 4.6 && lt < 4.9 ? 10 : 0, t }) +
-        tag("SAM ALTMAN · OPENAI", 540, 470, seg(lt, .6, 1.1)) +
-        card("sam", 250, 800, 320, seg(lt, .6, 1.1) * (1 - seg(lt, 4.2, 4.6)), -4) +
-        label("4 ANOS", 540, 300, seg(lt, 4.6, 5), { size: 170, rot: 5 });
+        candles + conf, { z: lerp(1, 1.1, ease(k)) * push, cy: 1000, shake: lt > Q && lt < Q + .3 ? 10 : 0, t }) +
+        tag("SAM ALTMAN · OPENAI", 540, 470, seg(lt, S, S + .5)) +
+        card("sam", 250, 800, 320, seg(lt, S, S + .5) * (1 - seg(lt, A - .4, A)), -4) +
+        label("4 ANOS", 540, 300, seg(lt, Q, Q + .4), { size: 170, rot: 5 });
     } },
   { dur: 8, narr: "A proposta dele: limitar o quanto uma *superinteligência* pode ficar mais capaz que as pessoas.",
     draw(t, lt, k) {
@@ -459,12 +462,12 @@ const SCENES = [
          <text x="540" y="1572" text-anchor="middle" font-family="${FONT}" font-weight="900" font-size="80" fill="${PAL.verde}">ANT</text>`,
         { z: lerp(1.05, 1.12, ease(k)), cx: lerp(500, 580, ease(k)), cy: 1000 }) +
         tag("19/11 · US$ 83", 300, 520, seg(lt, .5, 1), { size: 50 }) +
-        label("US$ 100+", 560, 330, seg(lt, 5.0, 5.4), { size: 140, fill: PAL.verde, rot: -5 });
+        label("US$ 100+", 560, 330, seg(lt, cue("subiram", 5.0), cue("subiram", 5.0) + .4), { size: 140, fill: PAL.verde, rot: -5 });
     } },
   { dur: 6, narr: "Quem constrói a IA pedindo pra ir mais *devagar*. Você confia?",
     draw(t, lt, k) {
       return camera(brakeScene(t, 1, { robotX: 700, robotMood: "freado" }), { z: lerp(1, 1.3, ease(k)), cy: 1050 }) +
-        label("VOCÊ CONFIA?", 540, 360, seg(lt, 3.6, 4.1), { size: 130, fill: "#fff", rot: -3 });
+        label("VOCÊ CONFIA?", 540, 360, seg(lt, cue("voce", 3.6), cue("voce", 3.6) + .5), { size: 130, fill: "#fff", rot: -3 });
     } },
 ];
 
@@ -476,6 +479,19 @@ function drawCover(t = 2) {
     label("ALTMAN × AMODEI", 540, 420, 1, { size: 92, fill: "#fff", rot: 2 });
 }
 
+/* Sincronia com a voz: cue("palavra", reserva) = segundo (dentro da cena) em que a palavra é falada */
+let CUR_TM = null;
+function splitTiming(ws) {     // "14 dias" chega como 1 bloco: divide em palavras
+  return ws.flatMap(w => { const p = w.w.split(/\s+/); return p.map((x, j) => ({ w: x, a: w.a + (w.b - w.a) * j / p.length, b: w.a + (w.b - w.a) * (j + 1) / p.length })); });
+}
+const norm = x => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9$]/g, "");
+function cue(word, fallback) {
+  if (!CUR_TM) return fallback;
+  const w = splitTiming(CUR_TM.words).find(x => norm(x.w).startsWith(norm(word)));
+  return w ? w.a : fallback;
+}
+function speaking(lt) { return CUR_TM ? CUR_TM.words.some(w => lt >= w.a && lt <= w.b + 0.08) : true; }
+
 /* =====================================================================
    5. LEGENDA — gerada da narração, blocos de até 3 palavras
    ===================================================================== */
@@ -484,10 +500,25 @@ let starts = [], TOTAL = 0;
 (function build() {
   let acc = 0;
   for (const s of SCENES) {
+    const tmd = window.NARR_TIMING && window.NARR_TIMING[SCENES.indexOf(s)];
+    if (tmd && tmd.dur) s.dur = Math.max(s.dur, tmd.dur);      // cena esticada pra caber a voz
     s.start = acc; acc += s.dur;
     const words = s.narr.split(/\s+/).filter(Boolean);
     const chunks = [];
     for (let i = 0; i < words.length; i += CAPTION.maxWords) chunks.push(words.slice(i, i + CAPTION.maxWords));
+    const tm = window.NARR_TIMING && window.NARR_TIMING[SCENES.indexOf(s)];
+    if (tm && tm.words.length) {             // legenda no tempo da voz (tools/narrar.py)
+      const flat = splitTiming(tm.words);
+      const wt = tm.same && flat.length === words.length ? flat
+        : words.map((_, i) => { const a0 = tm.words[0].a, span = tm.end - a0;   // fala ≠ legenda: distribui no tempo da fala
+            return { a: a0 + span * i / words.length, b: a0 + span * (i + 1) / words.length }; });
+      s.caps = chunks.map((c, i) => {
+        const first = i * CAPTION.maxWords, last = first + c.length - 1;
+        const next = wt[last + 1] ? wt[last + 1].a : Math.min(s.dur - 0.05, wt[last].b + 0.5);
+        return { a: wt[first].a, b: next, words: c };
+      });
+      continue;
+    }
     const weights = chunks.map(c => c.join(" ").replace(/\*/g, "").length + 4);
     const sum = weights.reduce((a, b) => a + b, 0);
     const usable = s.dur - CAPTION.lead - 0.3;
@@ -538,6 +569,7 @@ function render(t) {
   if (coverMode) { svg.innerHTML = drawCover(); applyCards(); return; }
   const i = sceneAt(t), s = SCENES[i];
   const lt = Math.min(t - s.start, s.dur), k = lt / s.dur;
+  CUR_TM = (window.NARR_TIMING && window.NARR_TIMING[i]) || null;
   svg.innerHTML = s.draw(t, lt, k) + caption(s, lt);
   applyCards();
   document.getElementById("clock").textContent = t.toFixed(1) + " s / " + TOTAL.toFixed(1) + " s · cena " + (i + 1);
@@ -545,7 +577,7 @@ function render(t) {
 
 /* Exposto para tools/render.cjs (renderização quadro a quadro) */
 window.SHORT = {
-  fps: FPS, duration: TOTAL, scenes: SCENES.map(s => ({ start: s.start, dur: s.dur, narr: s.narr.replace(/\*/g, "") })),
+  fps: FPS, duration: TOTAL, scenes: SCENES.map(s => ({ start: s.start, dur: s.dur, narr: s.narr.replace(/\*/g, ""), fala: s.fala })),
   render: t => { coverMode = false; render(t); },
   renderCover: () => { coverMode = true; render(0); coverMode = false; },
 };

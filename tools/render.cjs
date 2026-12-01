@@ -7,6 +7,8 @@
  * Uso:
  *   node tools/render.cjs shorts/<pasta>/short.html [--out pasta] [--fps 30] [--from 0] [--to 10]
  *                        [--preview]   (quadros-chave em PNG, sem vídeo: um por cena)
+ *                        [--scenes]    (só grava scenes.json, para tools/narrar.py)
+ *                        [--audio narracao.wav]  (junta a narração ao MP4)
  *
  * O short.html precisa expor window.SHORT = { fps, duration, scenes, render(t), renderCover() }
  * (o template/short.html já faz isso).
@@ -31,7 +33,7 @@ fs.mkdirSync(outDir, { recursive: true });
   const page = await browser.newPage({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
-  page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
+  page.on("console", m => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
   await page.goto("file://" + file + "?render=1");
   await page.waitForFunction(() => window.SHORT && typeof window.SHORT.render === "function", null, { timeout: 10000 });
   if (errors.length) { console.error("Erros na página:\n" + errors.join("\n")); process.exit(2); }
@@ -41,6 +43,11 @@ fs.mkdirSync(outDir, { recursive: true });
   const from = +opt("from", 0), to = +opt("to", info.duration);
   const clip = { x: 0, y: 0, width: 1080, height: 1920 };
   console.log(`duração ${info.duration.toFixed(2)} s · ${info.scenes.length} cenas · ${fps} fps`);
+  if (flag("scenes")) {                       // para tools/narrar.py
+    fs.writeFileSync(path.join(outDir, "scenes.json"), JSON.stringify(info.scenes, null, 1));
+    console.log("cenas →", path.join(outDir, "scenes.json"));
+    await browser.close(); return;
+  }
 
   // capa
   await page.evaluate(() => SHORT.renderCover());
@@ -79,4 +86,12 @@ fs.mkdirSync(outDir, { recursive: true });
   await browser.close();
   if (errors.length) console.warn("\nAvisos da página:\n" + errors.join("\n"));
   console.log(`\nvídeo → ${mp4}  (${n} quadros em ${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+  const audio = opt("audio");
+  if (audio) {
+    const fin = path.join(outDir, "final.mp4");
+    const r = require("child_process").spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-i", mp4, "-i", path.resolve(audio),
+      "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", fin], { stdio: "inherit" });
+    if (r.status !== 0) throw new Error("ffmpeg (áudio) falhou");
+    console.log("com narração →", fin);
+  }
 })().catch(e => { console.error(e); process.exit(1); });

@@ -25,6 +25,7 @@ template/short.html       motor: palco, relógio render(t), elenco, câmera, leg
 template/roteiro.md       modelo da etapa 1 (plano)
 tools/novo-short.sh       cria shorts/<slug>/ a partir do template
 tools/render.cjs          short.html → short.mp4 (1080x1920, H.264, 30 fps) + capa.png
+tools/narrar.py           narração com voz neural da Microsoft (pt-BR) + legenda sincronizada
 tools/musica.sh           junta música da Biblioteca de áudio (e narração) → final.mp4
 tools/capa.sh             tira um quadro do vídeo como capa
 prompts/01-prompt-mestre.md

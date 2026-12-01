@@ -4,7 +4,9 @@
 
 O vídeo sai **mudo**, com a história inteira na legenda. Três caminhos:
 
-- **Narração no app do YouTube** (mais simples): Criar → Enviar um vídeo → `short.mp4` → Avançar →
+- **Voz da Microsoft, sincronizada com a legenda** (recomendado aqui): veja o passo 6 do `CLAUDE.md`
+  (`tools/narrar.py` + `render.cjs --audio`). Sai o `final.mp4` já com a voz.
+- **Narração no app do YouTube** (com a sua voz): Criar → Enviar um vídeo → `short.mp4` → Avançar →
   **Narração**, lendo a legenda. **Volume** equilibra voz e música.
 - **Música sem risco**: baixe uma faixa da **Biblioteca de áudio do YouTube Studio** (sem Content ID) e:
 

@@ -24,6 +24,7 @@
 <body>
 <div id="stage"><svg id="svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920"></svg></div>
 <div id="hint">Espaço: play/pausa · R: zero · ←/→: 1 s · 1–9: cenas · C: capa · <span id="clock">0.0 s</span></div>
+<script src="timing.js"></script>  <!-- opcional: gerado por tools/narrar.py -->
 <script>
 "use strict";
 /* =====================================================================
@@ -259,6 +260,19 @@ function drawCover(t = 2) {
     label("DE US$ 327 MI", 540, 500, 1, { size: 120, rot: 2 });
 }
 
+/* Sincronia com a voz: cue("palavra", reserva) = segundo (dentro da cena) em que a palavra é falada */
+let CUR_TM = null;
+function splitTiming(ws) {     // "14 dias" chega como 1 bloco: divide em palavras
+  return ws.flatMap(w => { const p = w.w.split(/\s+/); return p.map((x, j) => ({ w: x, a: w.a + (w.b - w.a) * j / p.length, b: w.a + (w.b - w.a) * (j + 1) / p.length })); });
+}
+const norm = x => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9$]/g, "");
+function cue(word, fallback) {
+  if (!CUR_TM) return fallback;
+  const w = splitTiming(CUR_TM.words).find(x => norm(x.w).startsWith(norm(word)));
+  return w ? w.a : fallback;
+}
+function speaking(lt) { return CUR_TM ? CUR_TM.words.some(w => lt >= w.a && lt <= w.b + 0.08) : true; }
+
 /* =====================================================================
    5. LEGENDA — gerada da narração, blocos de até 3 palavras
    ===================================================================== */
@@ -267,10 +281,25 @@ let starts = [], TOTAL = 0;
 (function build() {
   let acc = 0;
   for (const s of SCENES) {
+    const tmd = window.NARR_TIMING && window.NARR_TIMING[SCENES.indexOf(s)];
+    if (tmd && tmd.dur) s.dur = Math.max(s.dur, tmd.dur);      // cena esticada pra caber a voz
     s.start = acc; acc += s.dur;
     const words = s.narr.split(/\s+/).filter(Boolean);
     const chunks = [];
     for (let i = 0; i < words.length; i += CAPTION.maxWords) chunks.push(words.slice(i, i + CAPTION.maxWords));
+    const tm = window.NARR_TIMING && window.NARR_TIMING[SCENES.indexOf(s)];
+    if (tm && tm.words.length) {             // legenda no tempo da voz (tools/narrar.py)
+      const flat = splitTiming(tm.words);
+      const wt = tm.same && flat.length === words.length ? flat
+        : words.map((_, i) => { const a0 = tm.words[0].a, span = tm.end - a0;   // fala ≠ legenda: distribui no tempo da fala
+            return { a: a0 + span * i / words.length, b: a0 + span * (i + 1) / words.length }; });
+      s.caps = chunks.map((c, i) => {
+        const first = i * CAPTION.maxWords, last = first + c.length - 1;
+        const next = wt[last + 1] ? wt[last + 1].a : Math.min(s.dur - 0.05, wt[last].b + 0.5);
+        return { a: wt[first].a, b: next, words: c };
+      });
+      continue;
+    }
     const weights = chunks.map(c => c.join(" ").replace(/\*/g, "").length + 4);
     const sum = weights.reduce((a, b) => a + b, 0);
     const usable = s.dur - CAPTION.lead - 0.3;
@@ -320,13 +349,14 @@ function render(t) {
   if (coverMode) { svg.innerHTML = drawCover(); return; }
   const i = sceneAt(t), s = SCENES[i];
   const lt = Math.min(t - s.start, s.dur), k = lt / s.dur;
+  CUR_TM = (window.NARR_TIMING && window.NARR_TIMING[i]) || null;
   svg.innerHTML = s.draw(t, lt, k) + caption(s, lt);
   document.getElementById("clock").textContent = t.toFixed(1) + " s / " + TOTAL.toFixed(1) + " s · cena " + (i + 1);
 }
 
 /* Exposto para tools/render.cjs (renderização quadro a quadro) */
 window.SHORT = {
-  fps: FPS, duration: TOTAL, scenes: SCENES.map(s => ({ start: s.start, dur: s.dur, narr: s.narr.replace(/\*/g, "") })),
+  fps: FPS, duration: TOTAL, scenes: SCENES.map(s => ({ start: s.start, dur: s.dur, narr: s.narr.replace(/\*/g, ""), fala: s.fala })),
   render: t => { coverMode = false; render(t); },
   renderCover: () => { coverMode = true; render(0); coverMode = false; },
 };
